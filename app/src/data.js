@@ -16,10 +16,8 @@ export function validateDataset(data) {
     'The data file must contain a dataset.',
   );
   requireValue(
-    typeof data.kind === 'string' &&
-      (data.kind === 'observed events' ||
-        data.kind.toLowerCase().includes('illustrative')),
-    'The data kind must identify observed events or explicitly illustrative data.',
+    data.kind === 'observed events',
+    'The dataset must contain observed events.',
   );
   requireValue(
     Array.isArray(data.seasons) && data.seasons.length > 0,
@@ -79,16 +77,14 @@ export function validateDataset(data) {
         `${context} appears more than once.`,
       );
       seenSeasons.add(profile.season);
-      const unloaded =
-        profile.loadState === 'not loaded' || profile.loadState === 'loading';
+      const unloaded = profile.loadState === 'not loaded';
       requireValue(
         unloaded ? profile.events === null : Array.isArray(profile.events),
         `${context} has no action list.`,
       );
       if (unloaded) {
         requireValue(
-          data.kind === 'observed events' &&
-            profile.summary &&
+          profile.summary &&
             Number.isInteger(profile.summary.retainedEvents) &&
             profile.summary.retainedEvents >= 0,
           `${context} needs an indexed event count.`,
@@ -102,47 +98,32 @@ export function validateDataset(data) {
         );
         continue;
       }
-      if (profile.coverage !== undefined) {
-        requireValue(
-          profile.coverage && typeof profile.coverage === 'object',
-          `${context} has invalid coverage metadata.`,
-        );
-        requireValue(
-          Number.isInteger(profile.coverage.matches) &&
-            profile.coverage.matches >= 0,
-          `${context} needs a non-negative match count.`,
-        );
-        requireValue(
-          Array.isArray(profile.coverage.matchIds) &&
-            profile.coverage.matchIds.every((id) => typeof id === 'string'),
-          `${context} needs a list of match identifiers.`,
-        );
-        requireValue(
-          typeof profile.coverage.note === 'string',
-          `${context} needs a coverage note.`,
-        );
-        requireValue(
-          profile.coverage.matches === profile.coverage.matchIds.length,
-          `${context} match count does not match its match identifiers.`,
-        );
-        if (profile.coverage.unknownPasses !== undefined) {
-          requireValue(
-            Number.isInteger(profile.coverage.unknownPasses) &&
-              profile.coverage.unknownPasses >= 0,
-            `${context} has an invalid unknown-pass count.`,
-          );
-        }
-      }
-      if (data.kind === 'observed events') {
-        requireValue(
-          profile.coverage,
-          `${context} needs explicit match coverage.`,
-        );
-        requireValue(
-          Number.isInteger(profile.coverage.unknownPasses),
-          `${context} needs an explicit unknown-pass count.`,
-        );
-      }
+      requireValue(
+        profile.coverage && typeof profile.coverage === 'object',
+        `${context} needs explicit match coverage.`,
+      );
+      requireValue(
+        Number.isInteger(profile.coverage.matches) && profile.coverage.matches >= 0,
+        `${context} needs a non-negative match count.`,
+      );
+      requireValue(
+        Array.isArray(profile.coverage.matchIds) &&
+          profile.coverage.matchIds.every((id) => typeof id === 'string'),
+        `${context} needs a list of match identifiers.`,
+      );
+      requireValue(
+        typeof profile.coverage.note === 'string',
+        `${context} needs a coverage note.`,
+      );
+      requireValue(
+        profile.coverage.matches === profile.coverage.matchIds.length,
+        `${context} match count does not match its match identifiers.`,
+      );
+      requireValue(
+        Number.isInteger(profile.coverage.unknownPasses) &&
+          profile.coverage.unknownPasses >= 0,
+        `${context} needs a non-negative unknown-pass count.`,
+      );
 
       let unknownPasses = 0;
       const eventIds = new Set();
@@ -252,46 +233,30 @@ export function validateDataset(data) {
           `${context} indexed matches do not match its coverage.`,
         );
       }
-      // Preserve source coverage counts while checking them against retained Unknown passes.
-      if (profile.coverage?.unknownPasses !== undefined) {
-        requireValue(
-          profile.coverage.unknownPasses === unknownPasses,
-          `${context} unknown-pass count does not match its events.`,
-        );
-      }
+      requireValue(
+        profile.coverage.unknownPasses === unknownPasses,
+        `${context} unknown-pass count does not match its events.`,
+      );
     }
   }
-  if (data.metadata !== undefined) {
-    requireValue(
-      data.metadata && typeof data.metadata === 'object',
-      'Dataset metadata must be an object.',
-    );
-    if (data.metadata.coverageNote !== undefined)
-      requireValue(
-        typeof data.metadata.coverageNote === 'string',
-        'The dataset coverage note must be text.',
-      );
-  }
-  if (data.kind === 'observed events') {
-    const metadata = data.metadata;
-    requireValue(
-      typeof metadata?.source === 'string' && metadata.source,
-      'Observed data needs a named source.',
-    );
-    requireValue(
-      typeof metadata.sourceUrl === 'string' &&
-        metadata.sourceUrl.startsWith('https://'),
-      'Observed data needs a secure source URL.',
-    );
-    requireValue(
-      typeof metadata.commit === 'string' && metadata.commit,
-      'Observed data needs a pinned source commit.',
-    );
-    requireValue(
-      typeof metadata.coverageNote === 'string' && metadata.coverageNote,
-      'Observed data needs an explicit coverage note.',
-    );
-  }
+  const metadata = data.metadata;
+  requireValue(
+    typeof metadata?.source === 'string' && metadata.source,
+    'Observed data needs a named source.',
+  );
+  requireValue(
+    typeof metadata.sourceUrl === 'string' &&
+      metadata.sourceUrl.startsWith('https://'),
+    'Observed data needs a secure source URL.',
+  );
+  requireValue(
+    typeof metadata.commit === 'string' && metadata.commit,
+    'Observed data needs a pinned source commit.',
+  );
+  requireValue(
+    typeof metadata.coverageNote === 'string' && metadata.coverageNote,
+    'Observed data needs an explicit coverage note.',
+  );
   return data;
 }
 

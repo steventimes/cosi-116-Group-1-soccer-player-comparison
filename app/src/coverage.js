@@ -12,7 +12,6 @@ const LABELS = {
 };
 
 export function coverageStatus(profile) {
-  if (profile.loadState === 'failed') return 'load-failure';
   const count = profile.events?.length ?? profile.summary?.retainedEvents ?? 0;
   if (!count) return 'missing-location';
   const appearances = profile.appearanceCoverage;
@@ -21,23 +20,33 @@ export function coverageStatus(profile) {
     ? 'available' : 'partial';
 }
 
-export function coverageText(profile) {
+export function coverageText(profile, compact = false) {
   const status = coverageStatus(profile);
-  if (status === 'load-failure') return 'Load failed';
   if (status === 'missing-location') return 'No location events';
   const matches = profile.coverage?.includedMatchIds?.length ?? profile.summary?.matches ?? 0;
-  return `${status === 'available' ? 'Available · all indexed expected appearances' : 'Partial sample'} · ${matches} matches`;
+  return `${status === 'available' ? (compact ? 'Available' : 'Available · all indexed expected appearances') : 'Partial sample'} · ${matches} matches`;
 }
 
 export function renderCoverage(element, profile) {
+  const expanded = element.querySelector('details')?.open ?? false;
   element.replaceChildren();
   element.dataset.coverageState = coverageStatus(profile);
+  const status = document.createElement('p');
+  status.className = 'coverage-status';
+  status.textContent = coverageText(profile, true);
+  element.append(status);
+  const details = document.createElement('details');
+  details.open = expanded;
+  const summary = document.createElement('summary');
+  summary.textContent = 'Source and coverage';
+  details.append(summary);
+  element.append(details);
   const add = (text) => {
     const line = document.createElement('p');
     line.textContent = text;
-    element.append(line);
+    details.append(line);
   };
-  add(coverageText(profile));
+  if (coverageStatus(profile) === 'available') add('All expected appearances in this index are included. This is not complete event or tracking coverage.');
   if (!profile.events?.length) add('No location records are available to plot. This does not mean the player had no actions.');
   add(`Source: ${profile.sourceId === 'huffpost-opta' ? 'HuffPost / Opta' : 'StatsBomb Open Data'}. Recorded ball actions, not running paths or complete tournament coverage.`);
   const ids = profile.coverage?.includedMatchIds ?? profile.coverage?.matchIds ?? [];

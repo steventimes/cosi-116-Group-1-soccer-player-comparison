@@ -29,30 +29,28 @@ function createApplication(data) {
   paintLegend();
   const paintOverlay = (region = state.selection) =>
     pitch.paintOverlay(region, state.hoverCell);
+  const labels = () => ({
+    current: `${data.players.find((p) => p.id === state.player).name} · ${state.season}`,
+    reference: `${data.players.find((p) => p.id === state.other).name} · ${state.reference}`,
+  });
   function updateCell() {
     renderLocalDetails(
       profile(state.season),
       profile(state.reference, state.other),
       state.selection,
       state.hoverCell,
+      labels(),
     );
   }
 
   function render() {
-    element("current-label").textContent =
-      `${data.players.find((p) => p.id === state.player).name} · ${state.season}`;
-    element("reference-label").textContent =
-      `${data.players.find((p) => p.id === state.other).name} · ${state.reference}`;
+    const names = labels();
+    element("current-label").textContent = names.current;
+    element("reference-label").textContent = names.reference;
     element("legend-current").textContent =
-      element("current-label").textContent;
+      `A · ${data.players.find((p) => p.id === state.player).name}`;
     element("legend-reference").textContent =
-      element("reference-label").textContent;
-    document.querySelectorAll("[data-season]").forEach((button) => {
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.season === state.season),
-      );
-    });
+      `B · ${data.players.find((p) => p.id === state.other).name}`;
     pitch.drawHeat("current", state.player, state.season);
     pitch.drawHeat("reference", state.other, state.reference);
     paintOverlay();
@@ -60,15 +58,13 @@ function createApplication(data) {
       profile(state.season),
       profile(state.reference, state.other),
       state.selection,
+      names,
     );
     // The action table reads the same shared selection as the rates above.
     renderActionTable(
       profile(state.season),
       profile(state.reference, state.other),
-      {
-        current: element("current-label").textContent,
-        reference: element("reference-label").textContent,
-      },
+      names,
       state.selection,
       isWholeField(state.selection) ? "Whole field" : "Selected area",
     );
@@ -113,6 +109,9 @@ function createApplication(data) {
         pointerId: event.pointerId,
       };
       state.hoverCell = null;
+      field.focus({ preventScroll: true });
+      paintOverlay();
+      updateCell();
       field.setPointerCapture(event.pointerId);
     });
     field.addEventListener("pointermove", (event) => {
@@ -156,8 +155,12 @@ function createApplication(data) {
       if (region.x1 - region.x0 > 1 && region.y1 - region.y0 > 1) {
         state.selection = region;
         element("region").value = "custom";
+        state.hoverCell = null;
+      } else {
+        const x = Math.min(90, Math.floor(location.x / 10) * 10);
+        const y = Math.min(90, Math.floor(location.y / 10) * 10);
+        state.hoverCell = { x0: x, y0: y, x1: x + 10, y1: y + 10 };
       }
-      state.hoverCell = null;
       render();
     });
     field.addEventListener("pointercancel", (event) => {
@@ -169,6 +172,13 @@ function createApplication(data) {
         return;
       state.drag = null;
       paintOverlay();
+    });
+    field.addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "touch" || state.drag || !state.hoverCell)
+        return;
+      state.hoverCell = null;
+      paintOverlay();
+      updateCell();
     });
     // Keyboard access to local inspection: arrow keys move the same 10% cell
     // that pointer hover uses, so both input methods show identical details.
@@ -201,11 +211,12 @@ function createApplication(data) {
   initializeActionTable();
 
   const pending = { current: null, reference: null };
-  function selectors() {
+  function selectors(onlySide) {
     for (const [side, playerKey, seasonKey] of [
       ["current", "player", "season"],
       ["reference", "other", "reference"],
     ]) {
+      if (onlySide && side !== onlySide) continue;
       const playerSelect = element(`player-${side}`),
         seasonSelect = element(`season-${side}`);
       playerSelect.replaceChildren(
@@ -224,11 +235,14 @@ function createApplication(data) {
     pending[side]?.abort();
     const controller = new AbortController();
     pending[side] = controller;
+    element(`player-${side}`).disabled = true;
+    element(`season-${side}`).disabled = true;
     const error = element(`error-${side}`),
       again = element(`retry-${side}`);
     error.hidden = true;
     again.hidden = true;
-    element(`progress-${side}`).textContent = "Loading selected profile…";
+    element(`progress-${side}`).textContent =
+      `Loading ${data.players.find((p) => p.id === playerId).name}, ${season}…`;
     try {
       let next = data.players
         .find((p) => p.id === playerId)
@@ -251,7 +265,7 @@ function createApplication(data) {
       state[side === "current" ? "player" : "other"] = playerId;
       state[side === "current" ? "season" : "reference"] = season;
       rebuildPitch();
-      selectors();
+      selectors(side);
       render();
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -261,16 +275,24 @@ function createApplication(data) {
       error.hidden = false;
       again.hidden = false;
       again.onclick = () => choose(side, playerId, season, true);
-      selectors();
+      selectors(side);
     } finally {
-      if (pending[side] === controller)
+      if (pending[side] === controller) {
         element(`progress-${side}`).textContent = "";
+        pending[side] = null;
+        element(`player-${side}`).disabled = false;
+        element(`season-${side}`).disabled = false;
+      }
     }
   }
   for (const side of ["current", "reference"]) {
     element(`player-${side}`).onchange = (event) => {
       const player = data.players.find((p) => p.id === event.target.value);
-      choose(side, player.id, player.profiles.at(-1).season);
+      const season = state[side === "current" ? "season" : "reference"];
+      const next =
+        player.profiles.find((p) => p.season === season) ??
+        player.profiles.at(-1);
+      choose(side, player.id, next.season);
     };
     element(`season-${side}`).onchange = (event) =>
       choose(
@@ -280,6 +302,15 @@ function createApplication(data) {
       );
   }
   selectors();
+  const overviewMaximum =
+    window.d3.max(
+      data.players.flatMap((player) => player.profiles),
+      (profile) => profile.summary.retainedEvents,
+    ) || 1;
+  const overviewScale = window.d3
+    .scaleLinear()
+    .domain([0, overviewMaximum])
+    .range([0, 100]);
   function overview() {
     const query = element("player-search").value.toLowerCase().trim();
     const rows = data.players
@@ -289,13 +320,10 @@ function createApplication(data) {
       .filter(({ player, profile }) =>
         `${player.name} ${profile.season}`.toLowerCase().includes(query),
       );
-    const max =
-      window.d3.max(rows, (row) => row.profile.summary.retainedEvents) || 1;
-    const scale = window.d3.scaleLinear().domain([0, max]).range([0, 100]);
     window.d3
       .select("#overview-body")
       .selectAll("tr")
-      .data(rows)
+      .data(rows, ({ player, profile }) => `${player.id}_${profile.season}`)
       .join("tr")
       .each(function ({ player, profile }) {
         const row = window.d3.select(this);
@@ -307,20 +335,31 @@ function createApplication(data) {
         count
           .append("div")
           .attr("class", "count-bar")
-          .style("width", `${scale(profile.summary.retainedEvents)}%`);
-        row.append("td").text(coverageText(profile));
+          .style("width", `${overviewScale(profile.summary.retainedEvents)}%`);
+        row.append("td").text(coverageText(profile, true));
+        const actions = row.append("td").attr("class", "compare-actions");
         for (const [side, label] of [
-          ["current", "Compare A"],
-          ["reference", "Compare B"],
+          ["current", "A"],
+          ["reference", "B"],
         ])
-          row
-            .append("td")
+          actions
             .append("button")
             .attr("type", "button")
+            .attr(
+              "aria-label",
+              `Compare ${label}: ${player.name}, ${profile.season}`,
+            )
             .text(label)
-            .on("click", () => choose(side, player.id, profile.season));
+            .on("click", () => {
+              choose(side, player.id, profile.season);
+              element("profiles-overview").open = false;
+              document
+                .querySelector(".controls")
+                .scrollIntoView({ block: "start" });
+            });
       });
     element("overview-empty").hidden = rows.length > 0;
+    element("overview-count").textContent = `${rows.length} profiles`;
   }
   element("player-search").oninput = overview;
   overview();
@@ -347,13 +386,15 @@ async function start(retry = false) {
     control.disabled = true;
   });
   element("data-error").hidden = true;
+  element("initial-progress").hidden = false;
   element("retry-start").hidden = true;
   try {
-    const dataset = await loadDataset({ featuredOnly: true, retry });
+    const dataset = await loadDataset({ retry });
     createApplication(dataset);
     document.querySelectorAll("button, select").forEach((control) => {
-      control.disabled = false;
+      if (control.id !== "actions-csv") control.disabled = false;
     });
+    element("workspace").hidden = false;
   } catch (error) {
     element("data-error").textContent =
       `Data could not be loaded. ${error.message}`;
@@ -361,6 +402,8 @@ async function start(retry = false) {
     element("retry-start").hidden = false;
     element("retry-start").disabled = false;
     element("retry-start").onclick = () => start(true);
+  } finally {
+    element("initial-progress").hidden = true;
   }
 }
 await start();

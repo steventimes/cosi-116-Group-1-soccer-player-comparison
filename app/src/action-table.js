@@ -41,7 +41,7 @@ const isUnusual = (event) =>
   (event.type === "shot" && event.onTarget === null);
 
 const clock = (event) =>
-  `${event.minute ?? "?"}:${String(event.second ?? 0).padStart(2, "0")}`;
+  `${event.minute ?? "?"}:${String(event.second ?? "??").padStart(2, "0")}`;
 
 const percent = (value) => `${value.toFixed(1)}%`;
 
@@ -107,7 +107,8 @@ function draw() {
       "aria-pressed",
       String(button.dataset.actionSide === view.side),
     );
-    button.textContent = names[button.dataset.actionSide];
+    const side = button.dataset.actionSide;
+    button.textContent = `${side === "current" ? "A" : "B"} · ${names[side]}`;
   });
   document.querySelectorAll("[data-action-filter]").forEach((button) => {
     button.setAttribute(
@@ -131,13 +132,11 @@ function draw() {
     )
     .each(function (event) {
       const row = window.d3.select(this);
-      row.selectAll("*").remove();
-      row.append("td").text(event.matchDate ?? "—");
-      row.append("td").attr("class", "number").text(clock(event));
-      row.append("td").text(TYPE_NAMES[event.type]);
-      row.append("td").text(outcomeLabel(event));
-      row.append("td").attr("class", "number").text(percent(event.x));
-      row.append("td").attr("class", "number").text(percent(event.y));
+      row.selectAll("td")
+        .data([event.matchDate ?? "—", clock(event), TYPE_NAMES[event.type], outcomeLabel(event), percent(event.x), percent(event.y)])
+        .join("td")
+        .attr("class", (_, index) => [1, 4, 5].includes(index) ? "number" : null)
+        .text((value) => value);
     });
 
   const empty = view.rows.length === 0;

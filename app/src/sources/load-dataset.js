@@ -88,17 +88,9 @@ function emptyProfiles() {
   return new Map(sourceIndex.players.map((player) => [player.id, new Map()]));
 }
 
-export function addToProfiles(
-  profiles,
-  statsBySeason,
-  match,
-  events,
-  seen,
-  playerIds,
-) {
+export function addToProfiles(profiles, match, events, seen, playerIds) {
   const huffPost = match.sourceId === "huffpost-opta";
   const convertEvent = huffPost ? convertHuffPostEvent : convertStatsBombEvent;
-  const seasonStats = statsBySeason.get(match.season);
   const retainedPlayerIds = new Set();
   for (const playerId of playerIds) {
     if (!PROFILE_MATCH_IDS.get(playerId)?.get(match.season)?.has(match.matchId))
@@ -139,10 +131,7 @@ export function addToProfiles(
     // them as explicit exclusions inside its converter, preserving the source contracts.
     if (!huffPost && Number(event.period) >= 5) continue;
     const stats = profiles.get(playerId).get(match.season).coverage.validation;
-    const before = { ...stats };
     const action = convertEvent(event, match, stats, seen);
-    for (const key of Object.keys(stats))
-      seasonStats[key] += stats[key] - before[key];
     if (!action) continue;
     const playerProfiles = profiles.get(playerId);
     const profile = playerProfiles.get(match.season);
@@ -282,40 +271,27 @@ function sharedMatch(match, fetchImpl, signal, reload) {
 
 const datasetCaches = new WeakMap();
 
-/** Load the full indexed season by default, or only the requested complete player profiles. */
+/** Load only the requested profiles, using the featured comparison by default. */
 export async function loadSourceDataset({
-  season = sourceIndex.defaultSeason ?? sourceIndex.seasons.at(-1),
-  featuredOnly = false,
-  playerIds,
-  onProgress = () => {},
+  season = sourceIndex.defaultSeason,
+  playerIds = sourceIndex.featuredPlayerIds,
   signal,
   fetchImpl = fetch,
   retry = false,
 } = {}) {
   if (!sourceIndex.seasons.includes(season))
     throw new Error(`Unknown competition edition ${season}.`);
-  const requestedIds =
-    playerIds ??
-    (featuredOnly
-      ? sourceIndex.featuredPlayerIds
-      : sourceIndex.players
-          .filter((player) =>
-            player.profiles.some((profile) => profile.season === season),
-          )
-          .map((player) => player.id));
-  if (!Array.isArray(requestedIds) || !requestedIds.length)
+  if (!Array.isArray(playerIds) || !playerIds.length)
     throw new Error("At least one player profile must be requested.");
-  const targetIds = new Set(requestedIds);
+  const targetIds = new Set(playerIds);
   const matchIds = new Set();
   for (const playerId of targetIds) {
     const ids = PROFILE_MATCH_IDS.get(playerId)?.get(season);
     if (!ids) throw new Error(`Unknown player profile ${playerId}, ${season}.`);
     for (const matchId of ids) matchIds.add(matchId);
   }
-  const fullSeason = playerIds === undefined && !featuredOnly;
   const matches = sourceIndex.matches.filter(
-    (match) =>
-      match.season === season && (fullSeason || matchIds.has(match.matchId)),
+    (match) => match.season === season && matchIds.has(match.matchId),
   );
   const cacheKey = JSON.stringify([
     season,
@@ -332,13 +308,9 @@ export async function loadSourceDataset({
       "Secure SHA-256 verification is unavailable in this browser context.",
     );
   const profiles = emptyProfiles();
-  const statsBySeason = new Map(
-    sourceIndex.seasons.map((season) => [season, emptyStats()]),
-  );
   const seen = new Set();
   const total = matches.length;
   let nextIndex = 0;
-  let completed = 0;
   const operation = new AbortController();
   const operationSignal = signal
     ? AbortSignal.any([signal, operation.signal])
@@ -357,14 +329,7 @@ export async function loadSourceDataset({
         retry,
       );
       operationSignal.throwIfAborted();
-      addToProfiles(profiles, statsBySeason, match, events, seen, targetIds);
-      completed += 1;
-      onProgress({
-        completed,
-        total,
-        matchId: match.matchId,
-        season: match.season,
-      });
+      addToProfiles(profiles, match, events, seen, targetIds);
     }
   }
 
@@ -398,24 +363,6 @@ export async function loadSourceDataset({
       );
     }
   }
-  const coverage = sourceIndex.seasons.map((indexedSeason) => ({
-    season: indexedSeason,
-    selectedMatches: sourceIndex.matches.filter(
-      (match) => match.season === indexedSeason,
-    ).length,
-    retainedEventsByPlayer: Object.fromEntries(
-      sourceIndex.players.map((player) => [
-        player.id,
-        player.profiles.find((profile) => profile.season === indexedSeason)
-          ?.summary.retainedEvents ?? null,
-      ]),
-    ),
-    exclusions:
-      indexedSeason === season ? statsBySeason.get(indexedSeason) : null,
-    loadedPlayerIds: indexedSeason === season ? [...targetIds] : [],
-    verifiedMatchIds:
-      indexedSeason === season ? matches.map((match) => match.matchId) : [],
-  }));
   const players = sourceIndex.players.map((player) => {
     return {
       id: player.id,
@@ -446,7 +393,7 @@ export async function loadSourceDataset({
                 note: entry.summary.note,
                 unknownPasses: entry.summary.unknownPasses,
               },
-          events: isLoaded ? (loaded?.events ?? []) : null,
+          events: isLoaded ? loaded.events : null,
         };
       }),
     };
@@ -459,30 +406,7 @@ export async function loadSourceDataset({
       featuredPlayerIds: sourceIndex.featuredPlayerIds,
       sourceUrl: sourceIndex.sourceUrl,
       commit: sourceIndex.commit,
-      attributionLogo: sourceIndex.attributionLogo,
       coverageNote: sourceIndex.coverageNote,
-      additionalSources: sourceIndex.additionalSources,
-      huffPostOpta: {
-        source: "HuffPost 2014 World Cup / Opta",
-        integrity:
-          "Each requested match file is verified against its indexed SHA-256 before parsing. The source commit above applies only to StatsBomb.",
-        coordinateSystem:
-          "Opta coordinates use a 0 to 100 pitch. x is retained and y is converted with 100 - y for the top-origin display. No extra team or half direction flip is applied.",
-        passCompletion:
-          "Type 1 uses outcome 1 for complete and 0 for incomplete. Other outcomes are unknown. Type 2 offside passes are incomplete.",
-        onTarget:
-          "Types 13 and 14 are off target. Type 16 is a goal and on target, except own goals (qualifier 28), which are excluded. Type 15 without qualifier 82 retains onTarget null because HuffPost omits the blocked-versus-saved classification. Type 15 with qualifier 82 is off target. Goal conversion includes every retained shot; the on-target rate excludes unknown classifications from its denominator.",
-        exclusions:
-          "Only indexed spatial event types in periods 1 to 4 are retained. Missing event identifiers, missing or out-of-range coordinates, own goals, management events and derived drawing points are excluded.",
-      },
-      coordinateSystem:
-        "StatsBomb event locations use a 120 by 80 pitch coordinate system. Event x and y values are normalized directly to percentages with x / 120 * 100 and y / 80 * 100. No extra direction flip is applied.",
-      passCompletion:
-        "A pass with no outcome is complete. Named incomplete outcomes are incomplete. Outcome Unknown is retained with complete null and excluded from the known pass completion denominator.",
-      onTarget:
-        "True for shot outcomes Goal, Saved, or Saved To Post, following the StatsBomb glossary. Other recognized shot outcomes are false. Missing or unrecognized outcomes are excluded and counted.",
-      onTargetSource: "https://stats-portal.statsbomb.com/glossary",
-      sampleCoverage: coverage,
     },
     seasons: sourceIndex.seasons,
     players,

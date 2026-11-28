@@ -25,6 +25,16 @@ export function inside(event, region) {
   );
 }
 
+// Discrete inspection cells own their lower edges; the pitch's outer edge belongs to the last cell.
+export function insideCell(event, cell) {
+  return (
+    event.x >= cell.x0 &&
+    (event.x < cell.x1 || (cell.x1 === 100 && event.x === 100)) &&
+    event.y >= cell.y0 &&
+    (event.y < cell.y1 || (cell.y1 === 100 && event.y === 100))
+  );
+}
+
 export function summarize(events) {
   // Unknown outcomes stay in event counts; only known classifications enter their rate denominators.
   const totals = {
@@ -97,9 +107,8 @@ export function density(events) {
 const densityCache = new WeakMap();
 
 export function densityIndex(data) {
-  // One maximum keeps the sequential color scale comparable across every available profile.
+  // Only loaded profiles need grids; unrequested samples are not blank heatmaps.
   const grids = new Map();
-  let maximum = 0;
   for (const player of data.players) {
     for (const profile of player.profiles) {
       if (!profile.events) continue;
@@ -109,8 +118,7 @@ export function densityIndex(data) {
         densityCache.set(profile.events, grid);
       }
       grids.set(`${player.id}_${profile.season}`, grid);
-      maximum = Math.max(maximum, ...grid);
     }
   }
-  return { grids, maximum };
+  return { grids };
 }

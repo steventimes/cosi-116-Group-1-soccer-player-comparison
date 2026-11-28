@@ -60,20 +60,18 @@ export function convertStatsBombEvent(event, match, stats, seen) {
     id: event.id,
     matchId: match.matchId,
     matchDate: match.matchDate,
-    minute: Number(event.minute) || 0,
-    second: Number(event.second) || 0,
+    minute: event.minute,
+    second: event.second,
     x: roundTenth((rawX / 120) * 100),
     y: roundTenth((rawY / 80) * 100),
   };
   const type = event.type?.name;
   if (type === 'Pass') {
     action.type = 'pass';
-    const passOutcome = outcomeName(event.pass?.outcome);
-    if (passOutcome === null) action.complete = true;
-    else if (passOutcome === 'Unknown') {
-      action.complete = null;
-      stats.unknownPasses += 1;
-    } else if (KNOWN_INCOMPLETE_PASSES.has(passOutcome))
+    const rawOutcome = event.pass?.outcome;
+    const passOutcome = outcomeName(rawOutcome);
+    if (rawOutcome == null) action.complete = true;
+    else if (KNOWN_INCOMPLETE_PASSES.has(passOutcome))
       action.complete = false;
     else {
       action.complete = null;

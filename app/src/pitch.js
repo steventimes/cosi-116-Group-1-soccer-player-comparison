@@ -2,12 +2,8 @@ import { GRID_HEIGHT, GRID_WIDTH, isWholeField } from "./model.js";
 
 const element = (id) => document.getElementById(id);
 
-// One fixed domain, so a shade means the same thing for every pitch, player and
-// competition regardless of which profiles happen to be loaded.
-// ponytail: measured once over all 99 indexed profiles: field-player peaks 0.31–1.81%,
-// 99.5th percentile of all cells 0.81%; goalkeeper boxes reach 4.3% and clamp to the
-// darkest shade. Re-measure if the source index gains very different profiles.
-// Square root spreads the many low cells (a uniform spread is ~0.1%) across the ramp.
+// Fixed colors make profiles comparable. Values above 1% share the darkest
+// shade; a square-root scale keeps lower concentrations visible.
 const DENSITY_MAX = 1;
 const interpolate = window.d3.interpolateGreens;
 const colorScale = window.d3

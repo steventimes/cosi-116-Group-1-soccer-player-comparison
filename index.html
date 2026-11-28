@@ -4,68 +4,45 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Player activity</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main id="app" class="shell">
       <header class="heading">
         <h1>Player activity</h1>
-        <p class="notice">Verified tournament event samples</p>
+        <p class="notice">Tournament event samples</p>
       </header>
-      <p>
-        Sources:
-        <a href="https://github.com/hudl/open-data">StatsBomb Open Data</a> and
-        <a href="https://data.huffingtonpost.com/2014/world-cup"
-          >HuffPost / Opta</a
-        >.
-      </p>
       <button id="retry-start" hidden>Retry initial sample</button>
       <p id="data-error" class="data-error" role="alert" hidden></p>
-      <section class="panel">
-        <h2>Player and season overview</h2>
-        <label
-          >Search players or competition edition
-          <input id="player-search" type="search"
-        /></label>
-        <table>
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th>Competition edition</th>
-              <th>Actions</th>
-              <th>Coverage</th>
-              <th>Profile A</th>
-              <th>Profile B</th>
-            </tr>
-          </thead>
-          <tbody id="overview-body"></tbody>
-        </table>
-        <p id="overview-empty" hidden>No matching profiles.</p>
-      </section>
+      <p id="initial-progress" role="status">Loading comparison…</p>
+      <div id="workspace" hidden>
       <div class="controls">
-        <div>
-          <label>Player A<select id="player-current"></select></label
+        <div class="profile-controls">
+          <h2>Profile A</h2>
+          <label>Player<select id="player-current" aria-label="Player for profile A"></select></label
           ><label
-            >Competition edition A<select id="season-current"></select
+            >Competition<select id="season-current" aria-label="Competition for profile A"></select
           ></label>
           <div id="coverage-current" class="coverage-details" aria-live="polite"></div>
           <p id="progress-current" role="status"></p>
-          <p id="error-current" role="alert" hidden></p>
+          <p id="error-current" class="data-error" role="alert" hidden></p>
           <button id="retry-current" hidden>Retry</button>
         </div>
-        <div>
-          <label>Player B<select id="player-reference"></select></label
+        <div class="profile-controls">
+          <h2>Profile B</h2>
+          <label>Player<select id="player-reference" aria-label="Player for profile B"></select></label
           ><label
-            >Competition edition B<select id="season-reference"></select
+            >Competition<select id="season-reference" aria-label="Competition for profile B"></select
           ></label>
           <div id="coverage-reference" class="coverage-details" aria-live="polite"></div>
           <p id="progress-reference" role="status"></p>
-          <p id="error-reference" role="alert" hidden></p>
+          <p id="error-reference" class="data-error" role="alert" hidden></p>
           <button id="retry-reference" hidden>Retry</button>
         </div>
       </div>
       <div class="layout">
-        <section class="panel" aria-label="Season heatmaps">
+        <section class="panel" aria-label="Player heatmaps">
           <div class="map-title">
             <h2>Action locations</h2>
             <p class="small">Drag on either field to compare an area.</p>
@@ -74,18 +51,18 @@
             <div>
               <div class="field-label">
                 <span class="season-name" id="current-label"></span
-                ><span class="small">Selected season</span>
+                ><span class="small">Profile A</span>
               </div>
               <div
                 class="field"
                 id="field-current"
-                aria-label="Selected season heatmap"
+                aria-label="Profile A heatmap"
               >
                 <canvas
                   id="heat-current"
                   width="640"
                   height="416"
-                  aria-label="Selected season action density"
+                  aria-label="Profile A action density"
                 ></canvas
                 ><svg
                   id="pitch-current"
@@ -100,18 +77,18 @@
             <div class="reference">
               <div class="field-label">
                 <span class="season-name" id="reference-label"></span
-                ><span class="small">Reference season</span>
+                ><span class="small">Profile B</span>
               </div>
               <div
                 class="field"
                 id="field-reference"
-                aria-label="Reference season heatmap"
+                aria-label="Profile B heatmap"
               >
                 <canvas
                   id="heat-reference"
                   width="640"
                   height="416"
-                  aria-label="Reference season action density"
+                  aria-label="Profile B action density"
                 ></canvas
                 ><svg
                   id="pitch-reference"
@@ -134,10 +111,7 @@
               </div>
             </div>
             <span class="density-unit"
-              >Smoothed % of a profile's actions per grid cell. Darker means
-              more concentrated.<br />One fixed scale for both fields, every
-              player and every competition. Cells at or above the top value use
-              the darkest shade.</span
+              >Share of each profile's actions per smoothed grid cell.<br />Same scale for both fields. Values above 1% use the darkest shade.</span
             >
           </div>
           <div class="selection-tools">
@@ -181,14 +155,14 @@
             <div id="metrics"></div>
             <div class="bar-axis"><span>0%</span><span>100%</span></div>
             <p class="stats-note">
-              Rates count actions that start inside the selected area. A dash
-              means no attempts.
+              Rates use actions starting in the selected area. Unknown outcomes are excluded from completion and target rates. A dash means the rate cannot be calculated.
+              A completed pass reaches a teammate. A shot on target would enter the goal without a goalkeeper's save.
             </p>
           </section>
           <section class="panel cell-panel" aria-label="Details on demand">
             <h2 class="cell-title">Local detail</h2>
             <p class="cell-place" id="cell-place">
-              Hover over either field for action counts.
+              Hover over or tap either field for action counts.
             </p>
             <p class="small">
               Keyboard: focus a field and use the arrow keys. Escape clears.
@@ -197,12 +171,31 @@
           </section>
         </aside>
       </div>
+      <details id="profiles-overview" class="overview-panel">
+        <summary>Browse player profiles <span id="overview-count" class="small"></span></summary>
+        <label
+          >Search players or competitions
+          <input id="player-search" type="search"
+        /></label>
+        <div class="overview-scroll" role="region" aria-label="Player profiles" tabindex="0"><table>
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col">Competition edition</th>
+              <th scope="col">Actions</th>
+              <th scope="col">Coverage</th>
+              <th scope="col" class="compare-actions">Compare</th>
+            </tr>
+          </thead>
+          <tbody id="overview-body"></tbody>
+        </table></div>
+        <p id="overview-empty" hidden>No matching profiles.</p>
+      </details>
       <section class="panel actions-panel" aria-labelledby="actions-title">
         <div class="map-title">
           <h2 id="actions-title">Actions in the selected area</h2>
           <p class="small">
-            Follows the area chosen on either field. Unknown outcomes stay
-            listed.
+            Lists actions in the shared selection, including unknown outcomes.
           </p>
         </div>
         <div class="actions-tools">
@@ -232,11 +225,11 @@
             <thead>
               <tr>
                 <th scope="col">Match date</th>
-                <th scope="col">Time</th>
+                <th scope="col">Time (min:sec)</th>
                 <th scope="col">Type</th>
                 <th scope="col">Outcome</th>
-                <th scope="col">Length</th>
-                <th scope="col">Width</th>
+                <th scope="col">Length %</th>
+                <th scope="col">Width %</th>
               </tr>
             </thead>
             <tbody id="actions-body"></tbody>
@@ -244,9 +237,9 @@
         </div>
         <p id="actions-empty" class="actions-empty" hidden></p>
       </section>
+      </div>
       <p class="footer">
-        Partial tournament samples. Heat shows where ball actions occur, not
-        running paths or time spent in an area.
+        Partial event samples from <a href="https://github.com/hudl/open-data">StatsBomb Open Data</a> and <a href="https://data.huffingtonpost.com/2014/world-cup">HuffPost / Opta</a>. Heat shows ball actions, not running paths or time spent in an area.
       </p>
     </main>
     <script src="lib/d3.v7.min.js"></script>
