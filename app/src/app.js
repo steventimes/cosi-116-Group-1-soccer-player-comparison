@@ -74,7 +74,10 @@ function createApplication(data) {
     );
     updateCell();
     renderCoverage(element("coverage-current"), profile(state.season));
-    renderCoverage(element("coverage-reference"), profile(state.reference, state.other));
+    renderCoverage(
+      element("coverage-reference"),
+      profile(state.reference, state.other),
+    );
   }
 
   function clearArea() {
@@ -102,15 +105,23 @@ function createApplication(data) {
     pitch.initializePitch(kind);
     const field = element(`field-${kind}`);
     field.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
+      if (state.drag || !event.isPrimary || event.button !== 0) return;
       event.preventDefault();
-      state.drag = { ...point(event, field), field };
+      state.drag = {
+        ...point(event, field),
+        field,
+        pointerId: event.pointerId,
+      };
       state.hoverCell = null;
       field.setPointerCapture(event.pointerId);
     });
     field.addEventListener("pointermove", (event) => {
       const location = point(event, field);
-      if (state.drag && state.drag.field === field) {
+      if (
+        state.drag &&
+        state.drag.field === field &&
+        state.drag.pointerId === event.pointerId
+      ) {
         paintOverlay({
           x0: Math.min(state.drag.x, location.x),
           x1: Math.max(state.drag.x, location.x),
@@ -127,7 +138,12 @@ function createApplication(data) {
       updateCell();
     });
     field.addEventListener("pointerup", (event) => {
-      if (!state.drag || state.drag.field !== field) return;
+      if (
+        !state.drag ||
+        state.drag.field !== field ||
+        state.drag.pointerId !== event.pointerId
+      )
+        return;
       const location = point(event, field);
       const start = state.drag;
       state.drag = null;
@@ -144,7 +160,13 @@ function createApplication(data) {
       state.hoverCell = null;
       render();
     });
-    field.addEventListener("pointercancel", () => {
+    field.addEventListener("pointercancel", (event) => {
+      if (
+        !state.drag ||
+        state.drag.field !== field ||
+        state.drag.pointerId !== event.pointerId
+      )
+        return;
       state.drag = null;
       paintOverlay();
     });
@@ -286,11 +308,7 @@ function createApplication(data) {
           .append("div")
           .attr("class", "count-bar")
           .style("width", `${scale(profile.summary.retainedEvents)}%`);
-        row
-          .append("td")
-          .text(
-            coverageText(profile),
-          );
+        row.append("td").text(coverageText(profile));
         for (const [side, label] of [
           ["current", "Compare A"],
           ["reference", "Compare B"],

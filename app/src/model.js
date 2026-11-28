@@ -40,14 +40,14 @@ export function summarize(events) {
     unknownShotTargets: 0,
   };
   for (const event of events) {
-    if (event.type === 'pass') {
+    if (event.type === "pass") {
       totals.passes += 1;
       if (event.complete === null) totals.unknownPasses += 1;
       else {
         totals.knownPasses += 1;
         if (event.complete) totals.completed += 1;
       }
-    } else if (event.type === 'shot') {
+    } else if (event.type === "shot") {
       totals.shots += 1;
       if (event.goal) totals.goals += 1;
       if (event.onTarget === null) totals.unknownShotTargets += 1;
@@ -94,13 +94,20 @@ export function density(events) {
   return total ? grid.map((value) => (100 * value) / total) : grid;
 }
 
+const densityCache = new WeakMap();
+
 export function densityIndex(data) {
   // One maximum keeps the sequential color scale comparable across every available profile.
   const grids = new Map();
   let maximum = 0;
   for (const player of data.players) {
     for (const profile of player.profiles) {
-      const grid = density(profile.events ?? []);
+      if (!profile.events) continue;
+      let grid = densityCache.get(profile.events);
+      if (!grid) {
+        grid = density(profile.events);
+        densityCache.set(profile.events, grid);
+      }
       grids.set(`${player.id}_${profile.season}`, grid);
       maximum = Math.max(maximum, ...grid);
     }

@@ -1,6 +1,6 @@
-import sourceIndex from '../../data/source-index.json' with { type: 'json' };
-import { convertStatsBombEvent } from './statsbomb.js';
-import { convertHuffPostEvent } from './huffpost.js';
+import sourceIndex from "../../data/source-index.json" with { type: "json" };
+import { convertStatsBombEvent } from "./statsbomb.js";
+import { convertHuffPostEvent } from "./huffpost.js";
 
 const PROFILE_MATCH_IDS = new Map(
   sourceIndex.players.map((player) => [
@@ -32,11 +32,11 @@ const MAX_CONCURRENCY = 2;
 
 function sha256Hex(bytes) {
   return crypto.subtle
-    .digest('SHA-256', bytes)
+    .digest("SHA-256", bytes)
     .then((digest) =>
       [...new Uint8Array(digest)]
-        .map((byte) => byte.toString(16).padStart(2, '0'))
-        .join(''),
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join(""),
     );
 }
 
@@ -45,24 +45,24 @@ function requestSignal(parentSignal) {
   const timeout = setTimeout(
     () =>
       controller.abort(
-        new DOMException('Source request timed out.', 'TimeoutError'),
+        new DOMException("Source request timed out.", "TimeoutError"),
       ),
     REQUEST_TIMEOUT_MS,
   );
   const abort = () =>
     controller.abort(
       parentSignal.reason ||
-        new DOMException('Loading was cancelled.', 'AbortError'),
+        new DOMException("Loading was cancelled.", "AbortError"),
     );
   if (parentSignal) {
     if (parentSignal.aborted) abort();
-    else parentSignal.addEventListener('abort', abort, { once: true });
+    else parentSignal.addEventListener("abort", abort, { once: true });
   }
   return {
     signal: controller.signal,
     dispose() {
       clearTimeout(timeout);
-      parentSignal?.removeEventListener('abort', abort);
+      parentSignal?.removeEventListener("abort", abort);
     },
   };
 }
@@ -96,7 +96,7 @@ export function addToProfiles(
   seen,
   playerIds,
 ) {
-  const huffPost = match.sourceId === 'huffpost-opta';
+  const huffPost = match.sourceId === "huffpost-opta";
   const convertEvent = huffPost ? convertHuffPostEvent : convertStatsBombEvent;
   const seasonStats = statsBySeason.get(match.season);
   const retainedPlayerIds = new Set();
@@ -111,22 +111,26 @@ export function addToProfiles(
           matches: 0,
           matchIds: [],
           includedMatchIds: [],
-          note: 'Partial sample',
+          note: "Partial sample",
           unknownPasses: 0,
           validation: emptyStats(),
         },
         events: [],
       });
     }
-    playerProfiles.get(match.season).coverage.includedMatchIds.push(match.matchId);
+    playerProfiles
+      .get(match.season)
+      .coverage.includedMatchIds.push(match.matchId);
   }
   for (const event of events) {
-    if (!event || typeof event !== 'object' || Array.isArray(event)) {
-      throw new Error(`Match ${match.matchId} contains an invalid event record.`);
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      throw new Error(
+        `Match ${match.matchId} contains an invalid event record.`,
+      );
     }
     const playerId = huffPost
       ? HUFFPOST_PLAYER_IDS.get(match.season)?.get(event.player_id)
-      : String(event.player?.id ?? '');
+      : String(event.player?.id ?? "");
     if (!playerIds.has(playerId)) continue;
     // Additional focus-player matches do not expand another player's partial sample.
     if (!PROFILE_MATCH_IDS.get(playerId)?.get(match.season)?.has(match.matchId))
@@ -144,7 +148,7 @@ export function addToProfiles(
     const profile = playerProfiles.get(match.season);
     profile.events.push(action);
     retainedPlayerIds.add(playerId);
-    if (action.type === 'pass' && action.complete === null)
+    if (action.type === "pass" && action.complete === null)
       profile.coverage.unknownPasses += 1;
   }
   for (const playerId of retainedPlayerIds) {
@@ -155,16 +159,21 @@ export function addToProfiles(
   }
 }
 
-async function fetchVerifiedMatch(match, fetchImpl, parentSignal) {
-  const huffPost = match.sourceId === 'huffpost-opta';
-  if (match.sourceId && !huffPost && match.sourceId !== 'statsbomb') {
+async function fetchVerifiedMatch(
+  match,
+  fetchImpl,
+  parentSignal,
+  reload = false,
+) {
+  const huffPost = match.sourceId === "huffpost-opta";
+  if (match.sourceId && !huffPost && match.sourceId !== "statsbomb") {
     throw new Error(`Unknown match source ${match.sourceId}.`);
   }
-  const provider = huffPost ? 'HuffPost/Opta' : 'StatsBomb';
+  const provider = huffPost ? "HuffPost/Opta" : "StatsBomb";
   if (
     huffPost &&
-    (typeof match.eventUrl !== 'string' ||
-      !match.eventUrl.startsWith('https://'))
+    (typeof match.eventUrl !== "string" ||
+      !match.eventUrl.startsWith("https://"))
   ) {
     throw new Error(
       `HuffPost/Opta match ${match.matchId} needs an explicit HTTPS event URL.`,
@@ -177,7 +186,7 @@ async function fetchVerifiedMatch(match, fetchImpl, parentSignal) {
   try {
     const response = await fetchImpl(url, {
       signal: request.signal,
-      cache: 'force-cache',
+      cache: reload ? "reload" : "force-cache",
     });
     if (!response.ok)
       throw new Error(
@@ -207,7 +216,7 @@ async function fetchVerifiedMatch(match, fetchImpl, parentSignal) {
   } catch (error) {
     if (
       request.signal.aborted &&
-      request.signal.reason?.name === 'TimeoutError'
+      request.signal.reason?.name === "TimeoutError"
     ) {
       throw new Error(
         `${provider} match ${match.matchId} request timed out after ${REQUEST_TIMEOUT_MS} ms.`,
@@ -219,7 +228,59 @@ async function fetchVerifiedMatch(match, fetchImpl, parentSignal) {
   }
 }
 
-const datasetCache = new Map();
+// Each caller owns its wait; only the last departing consumer cancels a source.
+const matchRequests = new WeakMap();
+function sharedMatch(match, fetchImpl, signal, reload) {
+  let cache = matchRequests.get(fetchImpl);
+  if (!cache) matchRequests.set(fetchImpl, (cache = new Map()));
+  const key = `${match.sourceId}:${match.matchId}:${match.sha256}`;
+  let entry = reload ? null : cache.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = { controller, consumers: 0, settled: false };
+    cache.set(key, entry);
+    entry.promise = fetchVerifiedMatch(
+      match,
+      fetchImpl,
+      controller.signal,
+      reload,
+    ).then(
+      (events) => {
+        entry.settled = true;
+        return events;
+      },
+      (error) => {
+        entry.settled = true;
+        if (cache.get(key) === entry) cache.delete(key);
+        throw error;
+      },
+    );
+  }
+  entry.consumers += 1;
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    const finish = (callback, value) => {
+      if (finished) return;
+      finished = true;
+      signal.removeEventListener("abort", abort);
+      entry.consumers -= 1;
+      if (!entry.consumers && !entry.settled) {
+        if (cache.get(key) === entry) cache.delete(key);
+        entry.controller.abort();
+      }
+      callback(value);
+    };
+    const abort = () => finish(reject, signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    entry.promise.then(
+      (events) => finish(resolve, events),
+      (error) => finish(reject, error),
+    );
+    if (signal.aborted) abort();
+  });
+}
+
+const datasetCaches = new WeakMap();
 
 /** Load the full indexed season by default, or only the requested complete player profiles. */
 export async function loadSourceDataset({
@@ -243,7 +304,7 @@ export async function loadSourceDataset({
           )
           .map((player) => player.id));
   if (!Array.isArray(requestedIds) || !requestedIds.length)
-    throw new Error('At least one player profile must be requested.');
+    throw new Error("At least one player profile must be requested.");
   const targetIds = new Set(requestedIds);
   const matchIds = new Set();
   for (const playerId of targetIds) {
@@ -262,11 +323,13 @@ export async function loadSourceDataset({
     matches.map((match) => match.matchId),
   ]);
   signal?.throwIfAborted();
+  let datasetCache = datasetCaches.get(fetchImpl);
+  if (!datasetCache) datasetCaches.set(fetchImpl, (datasetCache = new Map()));
   if (retry) datasetCache.delete(cacheKey);
   if (datasetCache.has(cacheKey)) return datasetCache.get(cacheKey);
   if (!globalThis.crypto?.subtle)
     throw new Error(
-      'Secure SHA-256 verification is unavailable in this browser context.',
+      "Secure SHA-256 verification is unavailable in this browser context.",
     );
   const profiles = emptyProfiles();
   const statsBySeason = new Map(
@@ -276,35 +339,42 @@ export async function loadSourceDataset({
   const total = matches.length;
   let nextIndex = 0;
   let completed = 0;
-  let failure = null;
+  const operation = new AbortController();
+  const operationSignal = signal
+    ? AbortSignal.any([signal, operation.signal])
+    : operation.signal;
 
   async function worker() {
-    while (!failure) {
+    while (true) {
+      operationSignal.throwIfAborted();
       const index = nextIndex++;
       if (index >= total) return;
       const match = matches[index];
-      try {
-        signal?.throwIfAborted();
-        const events = await fetchVerifiedMatch(match, fetchImpl, signal);
-        signal?.throwIfAborted();
-        addToProfiles(profiles, statsBySeason, match, events, seen, targetIds);
-        completed += 1;
-        onProgress({
-          completed,
-          total,
-          matchId: match.matchId,
-          season: match.season,
-        });
-      } catch (error) {
-        failure ||= error;
-      }
+      const events = await sharedMatch(
+        match,
+        fetchImpl,
+        operationSignal,
+        retry,
+      );
+      operationSignal.throwIfAborted();
+      addToProfiles(profiles, statsBySeason, match, events, seen, targetIds);
+      completed += 1;
+      onProgress({
+        completed,
+        total,
+        matchId: match.matchId,
+        season: match.season,
+      });
     }
   }
 
-  await Promise.all(
-    Array.from({ length: Math.min(MAX_CONCURRENCY, total) }, worker),
-  );
-  if (failure) throw failure;
+  try {
+    await Promise.all(
+      Array.from({ length: Math.min(MAX_CONCURRENCY, total) }, worker),
+    );
+  } finally {
+    operation.abort();
+  }
   signal?.throwIfAborted();
 
   const matchOrder = new Map(
@@ -315,7 +385,9 @@ export async function loadSourceDataset({
       profile.coverage.matchIds.sort(
         (left, right) => matchOrder.get(left) - matchOrder.get(right),
       );
-      profile.coverage.includedMatchIds.sort((left, right) => matchOrder.get(left) - matchOrder.get(right));
+      profile.coverage.includedMatchIds.sort(
+        (left, right) => matchOrder.get(left) - matchOrder.get(right),
+      );
       profile.coverage.matches = profile.coverage.matchIds.length;
       profile.events.sort(
         (left, right) =>
@@ -356,9 +428,16 @@ export async function loadSourceDataset({
         return {
           season: entry.season,
           summary: entry.summary,
-          sourceId: sourceIndex.editions.find((edition) => edition.season === entry.season)?.sourceId ?? 'statsbomb',
-          appearanceCoverage: sourceIndex.focusCoverage?.find((item) => item.playerId === player.id && item.season === entry.season) ?? null,
-          loadState: isLoaded ? 'loaded' : 'not loaded',
+          sourceId:
+            sourceIndex.editions.find(
+              (edition) => edition.season === entry.season,
+            )?.sourceId ?? "statsbomb",
+          appearanceCoverage:
+            sourceIndex.focusCoverage?.find(
+              (item) =>
+                item.playerId === player.id && item.season === entry.season,
+            ) ?? null,
+          loadState: isLoaded ? "loaded" : "not loaded",
           coverage: loaded
             ? { ...loaded.coverage, note: entry.summary.note }
             : {
@@ -373,7 +452,7 @@ export async function loadSourceDataset({
     };
   });
   const dataset = {
-    kind: 'observed events',
+    kind: "observed events",
     metadata: {
       source: sourceIndex.source,
       defaultSeason: sourceIndex.defaultSeason,
@@ -384,25 +463,25 @@ export async function loadSourceDataset({
       coverageNote: sourceIndex.coverageNote,
       additionalSources: sourceIndex.additionalSources,
       huffPostOpta: {
-        source: 'HuffPost 2014 World Cup / Opta',
+        source: "HuffPost 2014 World Cup / Opta",
         integrity:
-          'Each requested match file is verified against its indexed SHA-256 before parsing. The source commit above applies only to StatsBomb.',
+          "Each requested match file is verified against its indexed SHA-256 before parsing. The source commit above applies only to StatsBomb.",
         coordinateSystem:
-          'Opta coordinates use a 0 to 100 pitch. x is retained and y is converted with 100 - y for the top-origin display. No extra team or half direction flip is applied.',
+          "Opta coordinates use a 0 to 100 pitch. x is retained and y is converted with 100 - y for the top-origin display. No extra team or half direction flip is applied.",
         passCompletion:
-          'Type 1 uses outcome 1 for complete and 0 for incomplete. Other outcomes are unknown. Type 2 offside passes are incomplete.',
+          "Type 1 uses outcome 1 for complete and 0 for incomplete. Other outcomes are unknown. Type 2 offside passes are incomplete.",
         onTarget:
-          'Types 13 and 14 are off target. Type 16 is a goal and on target, except own goals (qualifier 28), which are excluded. Type 15 without qualifier 82 retains onTarget null because HuffPost omits the blocked-versus-saved classification. Type 15 with qualifier 82 is off target. Goal conversion includes every retained shot; the on-target rate excludes unknown classifications from its denominator.',
+          "Types 13 and 14 are off target. Type 16 is a goal and on target, except own goals (qualifier 28), which are excluded. Type 15 without qualifier 82 retains onTarget null because HuffPost omits the blocked-versus-saved classification. Type 15 with qualifier 82 is off target. Goal conversion includes every retained shot; the on-target rate excludes unknown classifications from its denominator.",
         exclusions:
-          'Only indexed spatial event types in periods 1 to 4 are retained. Missing event identifiers, missing or out-of-range coordinates, own goals, management events and derived drawing points are excluded.',
+          "Only indexed spatial event types in periods 1 to 4 are retained. Missing event identifiers, missing or out-of-range coordinates, own goals, management events and derived drawing points are excluded.",
       },
       coordinateSystem:
-        'StatsBomb event locations use a 120 by 80 pitch coordinate system. Event x and y values are normalized directly to percentages with x / 120 * 100 and y / 80 * 100. No extra direction flip is applied.',
+        "StatsBomb event locations use a 120 by 80 pitch coordinate system. Event x and y values are normalized directly to percentages with x / 120 * 100 and y / 80 * 100. No extra direction flip is applied.",
       passCompletion:
-        'A pass with no outcome is complete. Named incomplete outcomes are incomplete. Outcome Unknown is retained with complete null and excluded from the known pass completion denominator.',
+        "A pass with no outcome is complete. Named incomplete outcomes are incomplete. Outcome Unknown is retained with complete null and excluded from the known pass completion denominator.",
       onTarget:
-        'True for shot outcomes Goal, Saved, or Saved To Post, following the StatsBomb glossary. Other recognized shot outcomes are false. Missing or unrecognized outcomes are excluded and counted.',
-      onTargetSource: 'https://stats-portal.statsbomb.com/glossary',
+        "True for shot outcomes Goal, Saved, or Saved To Post, following the StatsBomb glossary. Other recognized shot outcomes are false. Missing or unrecognized outcomes are excluded and counted.",
+      onTargetSource: "https://stats-portal.statsbomb.com/glossary",
       sampleCoverage: coverage,
     },
     seasons: sourceIndex.seasons,
