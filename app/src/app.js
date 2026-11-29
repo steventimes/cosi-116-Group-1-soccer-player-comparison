@@ -8,19 +8,32 @@ import { initializeActionTable, renderActionTable } from "./action-table.js";
 const element = (id) => document.getElementById(id);
 
 function createApplication(data) {
+  const sides = {
+    current: {
+      playerId: data.metadata.featuredPlayerIds[0],
+      season: data.metadata.defaultSeason,
+      request: null,
+    },
+    reference: {
+      playerId: data.metadata.featuredPlayerIds[1],
+      season: data.metadata.defaultSeason,
+      request: null,
+    },
+  };
   const state = {
-    player: data.metadata.featuredPlayerIds[0],
-    other: data.metadata.featuredPlayerIds[1],
-    season: data.metadata.defaultSeason,
-    reference: data.metadata.defaultSeason,
     selection: { ...WHOLE_FIELD },
     hoverCell: null,
     drag: null,
   };
-  const profile = (season, player = state.player) =>
-    data.players
-      .find((p) => p.id === player)
-      ?.profiles.find((p) => p.season === season);
+  function selectedProfile(side) {
+    const selection = sides[side];
+    const player = data.players.find(
+      (player) => player.id === selection.playerId,
+    );
+    return player.profiles.find(
+      (profile) => profile.season === selection.season,
+    );
+  }
   let pitch;
   function rebuildPitch() {
     pitch = createPitchRenderer(densityIndex(data).grids);
@@ -30,13 +43,13 @@ function createApplication(data) {
   const paintOverlay = (region = state.selection) =>
     pitch.paintOverlay(region, state.hoverCell);
   const labels = () => ({
-    current: `${data.players.find((p) => p.id === state.player).name} · ${state.season}`,
-    reference: `${data.players.find((p) => p.id === state.other).name} · ${state.reference}`,
+    current: `${data.players.find((p) => p.id === sides.current.playerId).name} · ${sides.current.season}`,
+    reference: `${data.players.find((p) => p.id === sides.reference.playerId).name} · ${sides.reference.season}`,
   });
   function updateCell() {
     renderLocalDetails(
-      profile(state.season),
-      profile(state.reference, state.other),
+      selectedProfile("current"),
+      selectedProfile("reference"),
       state.selection,
       state.hoverCell,
       labels(),
@@ -48,32 +61,32 @@ function createApplication(data) {
     element("current-label").textContent = names.current;
     element("reference-label").textContent = names.reference;
     element("legend-current").textContent =
-      `A · ${data.players.find((p) => p.id === state.player).name}`;
+      `A · ${data.players.find((p) => p.id === sides.current.playerId).name}`;
     element("legend-reference").textContent =
-      `B · ${data.players.find((p) => p.id === state.other).name}`;
-    pitch.drawHeat("current", state.player, state.season);
-    pitch.drawHeat("reference", state.other, state.reference);
+      `B · ${data.players.find((p) => p.id === sides.reference.playerId).name}`;
+    pitch.drawHeat("current", sides.current.playerId, sides.current.season);
+    pitch.drawHeat(
+      "reference",
+      sides.reference.playerId,
+      sides.reference.season,
+    );
     paintOverlay();
     renderComparison(
-      profile(state.season),
-      profile(state.reference, state.other),
+      selectedProfile("current"),
+      selectedProfile("reference"),
       state.selection,
       names,
     );
-    // The action table reads the same shared selection as the rates above.
     renderActionTable(
-      profile(state.season),
-      profile(state.reference, state.other),
+      selectedProfile("current"),
+      selectedProfile("reference"),
       names,
       state.selection,
       isWholeField(state.selection) ? "Whole field" : "Selected area",
     );
     updateCell();
-    renderCoverage(element("coverage-current"), profile(state.season));
-    renderCoverage(
-      element("coverage-reference"),
-      profile(state.reference, state.other),
-    );
+    renderCoverage(element("coverage-current"), selectedProfile("current"));
+    renderCoverage(element("coverage-reference"), selectedProfile("reference"));
   }
 
   function clearArea() {
@@ -180,8 +193,6 @@ function createApplication(data) {
       paintOverlay();
       updateCell();
     });
-    // Keyboard access to local inspection: arrow keys move the same 10% cell
-    // that pointer hover uses, so both input methods show identical details.
     field.tabIndex = 0;
     field.setAttribute("role", "group");
     const moves = {
@@ -210,37 +221,33 @@ function createApplication(data) {
   }
   initializeActionTable();
 
-  const pending = { current: null, reference: null };
-  function selectors(onlySide) {
-    for (const [side, playerKey, seasonKey] of [
-      ["current", "player", "season"],
-      ["reference", "other", "reference"],
-    ]) {
+  function renderSelectors(onlySide) {
+    for (const side of ["current", "reference"]) {
       if (onlySide && side !== onlySide) continue;
       const playerSelect = element(`player-${side}`),
         seasonSelect = element(`season-${side}`);
       playerSelect.replaceChildren(
         ...data.players.map((p) => new Option(p.name, p.id)),
       );
-      playerSelect.value = state[playerKey];
+      playerSelect.value = sides[side].playerId;
       seasonSelect.replaceChildren(
         ...data.players
-          .find((p) => p.id === state[playerKey])
+          .find((p) => p.id === sides[side].playerId)
           .profiles.map((p) => new Option(p.season, p.season)),
       );
-      seasonSelect.value = state[seasonKey];
+      seasonSelect.value = sides[side].season;
     }
   }
-  async function choose(side, playerId, season, retry = false) {
-    pending[side]?.abort();
+  async function selectProfile(side, playerId, season, retry = false) {
+    sides[side].request?.abort();
     const controller = new AbortController();
-    pending[side] = controller;
+    sides[side].request = controller;
     element(`player-${side}`).disabled = true;
     element(`season-${side}`).disabled = true;
-    const error = element(`error-${side}`),
-      again = element(`retry-${side}`);
-    error.hidden = true;
-    again.hidden = true;
+    const errorMessage = element(`error-${side}`);
+    const retryButton = element(`retry-${side}`);
+    errorMessage.hidden = true;
+    retryButton.hidden = true;
     element(`progress-${side}`).textContent =
       `Loading ${data.players.find((p) => p.id === playerId).name}, ${season}…`;
     try {
@@ -262,24 +269,24 @@ function createApplication(data) {
         profiles[profiles.findIndex((p) => p.season === season)] = next;
       }
       if (controller.signal.aborted) return;
-      state[side === "current" ? "player" : "other"] = playerId;
-      state[side === "current" ? "season" : "reference"] = season;
+      sides[side].playerId = playerId;
+      sides[side].season = season;
       rebuildPitch();
-      selectors(side);
+      renderSelectors(side);
       render();
-    } catch (e) {
+    } catch (error) {
       if (controller.signal.aborted) return;
       const name = data.players.find((p) => p.id === playerId).name;
-      error.dataset.coverageState = "load-failure";
-      error.textContent = `Load failed for ${name}, ${season}. ${e.message} The previous comparison is still shown.`;
-      error.hidden = false;
-      again.hidden = false;
-      again.onclick = () => choose(side, playerId, season, true);
-      selectors(side);
+      errorMessage.dataset.coverageState = "load-failure";
+      errorMessage.textContent = `Load failed for ${name}, ${season}. ${error.message} The previous comparison is still shown.`;
+      errorMessage.hidden = false;
+      retryButton.hidden = false;
+      retryButton.onclick = () => selectProfile(side, playerId, season, true);
+      renderSelectors(side);
     } finally {
-      if (pending[side] === controller) {
+      if (sides[side].request === controller) {
         element(`progress-${side}`).textContent = "";
-        pending[side] = null;
+        sides[side].request = null;
         element(`player-${side}`).disabled = false;
         element(`season-${side}`).disabled = false;
       }
@@ -288,20 +295,16 @@ function createApplication(data) {
   for (const side of ["current", "reference"]) {
     element(`player-${side}`).onchange = (event) => {
       const player = data.players.find((p) => p.id === event.target.value);
-      const season = state[side === "current" ? "season" : "reference"];
+      const season = sides[side].season;
       const next =
         player.profiles.find((p) => p.season === season) ??
         player.profiles.at(-1);
-      choose(side, player.id, next.season);
+      selectProfile(side, player.id, next.season);
     };
     element(`season-${side}`).onchange = (event) =>
-      choose(
-        side,
-        state[side === "current" ? "player" : "other"],
-        event.target.value,
-      );
+      selectProfile(side, sides[side].playerId, event.target.value);
   }
-  selectors();
+  renderSelectors();
   const overviewMaximum =
     window.d3.max(
       data.players.flatMap((player) => player.profiles),
@@ -311,7 +314,7 @@ function createApplication(data) {
     .scaleLinear()
     .domain([0, overviewMaximum])
     .range([0, 100]);
-  function overview() {
+  function renderOverview() {
     const query = element("player-search").value.toLowerCase().trim();
     const rows = data.players
       .flatMap((player) =>
@@ -351,7 +354,7 @@ function createApplication(data) {
             )
             .text(label)
             .on("click", () => {
-              choose(side, player.id, profile.season);
+              selectProfile(side, player.id, profile.season);
               element("profiles-overview").open = false;
               document
                 .querySelector(".controls")
@@ -361,8 +364,8 @@ function createApplication(data) {
     element("overview-empty").hidden = rows.length > 0;
     element("overview-count").textContent = `${rows.length} profiles`;
   }
-  element("player-search").oninput = overview;
-  overview();
+  element("player-search").oninput = renderOverview;
+  renderOverview();
   element("region").addEventListener("change", (event) => {
     if (event.target.value === "custom") return;
     state.selection = { ...AREAS[event.target.value] };

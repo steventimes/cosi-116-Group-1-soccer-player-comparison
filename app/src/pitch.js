@@ -1,9 +1,6 @@
 import { GRID_HEIGHT, GRID_WIDTH, isWholeField } from "./model.js";
 
 const element = (id) => document.getElementById(id);
-
-// Fixed colors make profiles comparable. Values above 1% share the darkest
-// shade; a square-root scale keeps lower concentrations visible.
 const DENSITY_MAX = 1;
 const interpolate = window.d3.interpolateGreens;
 const colorScale = window.d3
@@ -11,15 +8,14 @@ const colorScale = window.d3
   .domain([0, DENSITY_MAX])
   .clamp(true);
 const color = (value) => {
-  const c = window.d3.color(colorScale(value));
-  return [c.r, c.g, c.b];
+  const rgb = window.d3.color(colorScale(value));
+  return [rgb.r, rgb.g, rgb.b];
 };
 
 export function paintLegend() {
   const stops = window.d3.range(0, 1.001, 0.1).map(interpolate);
   element("heat-gradient").style.background =
     `linear-gradient(90deg, ${stops.join(", ")})`;
-  // The bar's midpoint is a quarter of the domain on a square-root scale.
   element("heat-scale-mid").textContent = `${DENSITY_MAX / 4}%`;
   element("heat-scale-max").textContent = `≥ ${DENSITY_MAX}%`;
 }
@@ -28,19 +24,19 @@ export function createPitchRenderer(grids) {
   function drawHeat(kind, player, season) {
     const canvas = element(`heat-${kind}`);
     const context = canvas.getContext("2d");
-    const tiny = document.createElement("canvas");
-    tiny.width = GRID_WIDTH;
-    tiny.height = GRID_HEIGHT;
-    const source = tiny.getContext("2d");
-    const pixels = source.createImageData(GRID_WIDTH, GRID_HEIGHT);
+    const gridCanvas = document.createElement("canvas");
+    gridCanvas.width = GRID_WIDTH;
+    gridCanvas.height = GRID_HEIGHT;
+    const gridContext = gridCanvas.getContext("2d");
+    const pixels = gridContext.createImageData(GRID_WIDTH, GRID_HEIGHT);
     grids.get(`${player}_${season}`).forEach((value, index) => {
       pixels.data.set([...color(value), 255], index * 4);
     });
-    source.putImageData(pixels, 0, 0);
+    gridContext.putImageData(pixels, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    context.drawImage(tiny, 0, 0, canvas.width, canvas.height);
+    context.drawImage(gridCanvas, 0, 0, canvas.width, canvas.height);
   }
 
   function initializePitch(kind) {

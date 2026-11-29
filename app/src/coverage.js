@@ -1,61 +1,86 @@
 const LABELS = {
-  missingEventId: 'missing identifiers',
-  missingLocation: 'missing locations',
-  invalidLocation: 'invalid coordinates',
-  duplicateEvents: 'duplicate identifiers',
-  unknownPasses: 'unknown pass outcomes',
-  unknownShotOutcomes: 'unclassified shots excluded',
-  unknownShotTargets: 'unknown shot target classifications',
-  nonSpatialEvents: 'non-spatial records excluded',
-  ownGoalExcluded: 'own goals excluded',
-  shootoutExcluded: 'shootout records excluded',
+  missingEventId: "missing identifiers",
+  missingLocation: "missing locations",
+  invalidLocation: "invalid coordinates",
+  duplicateEvents: "duplicate identifiers",
+  unknownPasses: "unknown pass outcomes",
+  unknownShotOutcomes: "unclassified shots excluded",
+  unknownShotTargets: "unknown shot target classifications",
+  nonSpatialEvents: "non-spatial records excluded",
+  ownGoalExcluded: "own goals excluded",
+  shootoutExcluded: "shootout records excluded",
 };
 
 export function coverageStatus(profile) {
   const count = profile.events?.length ?? profile.summary?.retainedEvents ?? 0;
-  if (!count) return 'missing-location';
+  if (!count) return "missing-location";
   const appearances = profile.appearanceCoverage;
-  return appearances && appearances.missingAppearances === 0 &&
-    appearances.selectedAppearances === appearances.expectedAppearances
-    ? 'available' : 'partial';
+  const includesExpectedAppearances =
+    appearances &&
+    appearances.missingAppearances === 0 &&
+    appearances.selectedAppearances === appearances.expectedAppearances;
+  return includesExpectedAppearances ? "available" : "partial";
 }
 
 export function coverageText(profile, compact = false) {
   const status = coverageStatus(profile);
-  if (status === 'missing-location') return 'No location events';
-  const matches = profile.coverage?.includedMatchIds?.length ?? profile.summary?.matches ?? 0;
-  return `${status === 'available' ? (compact ? 'Available' : 'Available · all indexed expected appearances') : 'Partial sample'} · ${matches} matches`;
+  if (status === "missing-location") return "No location events";
+  const matches =
+    profile.coverage?.includedMatchIds?.length ?? profile.summary?.matches ?? 0;
+  let label = "Partial sample";
+  if (status === "available") {
+    label = compact
+      ? "Available"
+      : "Available · all indexed expected appearances";
+  }
+  return `${label} · ${matches} matches`;
 }
 
 export function renderCoverage(element, profile) {
-  const expanded = element.querySelector('details')?.open ?? false;
+  const expanded = element.querySelector("details")?.open ?? false;
   element.replaceChildren();
   element.dataset.coverageState = coverageStatus(profile);
-  const status = document.createElement('p');
-  status.className = 'coverage-status';
+  const status = document.createElement("p");
+  status.className = "coverage-status";
   status.textContent = coverageText(profile, true);
   element.append(status);
-  const details = document.createElement('details');
+  const details = document.createElement("details");
   details.open = expanded;
-  const summary = document.createElement('summary');
-  summary.textContent = 'Source and coverage';
+  const summary = document.createElement("summary");
+  summary.textContent = "Source and coverage";
   details.append(summary);
   element.append(details);
   const add = (text) => {
-    const line = document.createElement('p');
+    const line = document.createElement("p");
     line.textContent = text;
     details.append(line);
   };
-  if (coverageStatus(profile) === 'available') add('All expected appearances in this index are included. This is not complete event or tracking coverage.');
-  if (!profile.events?.length) add('No location records are available to plot. This does not mean the player had no actions.');
-  add(`Source: ${profile.sourceId === 'huffpost-opta' ? 'HuffPost / Opta' : 'StatsBomb Open Data'}. Recorded ball actions, not running paths or complete tournament coverage.`);
-  const ids = profile.coverage?.includedMatchIds ?? profile.coverage?.matchIds ?? [];
-  add(`Included match IDs: ${ids.length ? ids.join(', ') : 'none'}.`);
+  if (coverageStatus(profile) === "available")
+    add(
+      "All expected appearances in this index are included. This is not complete event or tracking coverage.",
+    );
+  if (!profile.events?.length)
+    add(
+      "No location records are available to plot. This does not mean the player had no actions.",
+    );
+  add(
+    `Source: ${profile.sourceId === "huffpost-opta" ? "HuffPost / Opta" : "StatsBomb Open Data"}. Recorded ball actions, not running paths or complete tournament coverage.`,
+  );
+  const ids =
+    profile.coverage?.includedMatchIds ?? profile.coverage?.matchIds ?? [];
+  add(`Included match IDs: ${ids.length ? ids.join(", ") : "none"}.`);
   const stats = profile.coverage?.validation;
   if (stats) {
-    add(`Loading check: ${stats.retainedEvents} located actions retained from ${stats.sourcePlayerEvents} player records.`);
-    const issues = Object.entries(LABELS).filter(([key]) => stats[key] > 0)
+    add(
+      `Loading check: ${stats.retainedEvents} located actions retained from ${stats.sourcePlayerEvents} player records.`,
+    );
+    const issues = Object.entries(LABELS)
+      .filter(([key]) => stats[key] > 0)
       .map(([key, label]) => `${label}: ${stats[key]}`);
-    add(issues.length ? `Data notes: ${issues.join('; ')}.` : 'Data notes: no validation issues found.');
+    add(
+      issues.length
+        ? `Data notes: ${issues.join("; ")}.`
+        : "Data notes: no validation issues found.",
+    );
   }
 }

@@ -1,74 +1,72 @@
-import { summarize } from './model.js';
-import { loadSourceDataset } from './sources/load-dataset.js';
+import { summarize } from "./model.js";
+import { loadSourceDataset } from "./sources/load-dataset.js";
 
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
 }
 
 const validSeason = (season) =>
-  typeof season === 'string' &&
+  typeof season === "string" &&
   season.trim().length > 0 &&
   /[\p{L}\p{N}]/u.test(season);
 
 export function validateDataset(data) {
   requireValue(
-    data && typeof data === 'object' && !Array.isArray(data),
-    'The data file must contain a dataset.',
+    data && typeof data === "object" && !Array.isArray(data),
+    "The data file must contain a dataset.",
   );
   requireValue(
-    data.kind === 'observed events',
-    'The dataset must contain observed events.',
+    data.kind === "observed events",
+    "The dataset must contain observed events.",
   );
   requireValue(
     Array.isArray(data.seasons) && data.seasons.length > 0,
-    'No samples were supplied.',
+    "No samples were supplied.",
   );
-  const seasons = new Set();
+  const seasonLabels = new Set();
   for (const season of data.seasons) {
     requireValue(
       validSeason(season),
-      'A sample label must contain a meaningful name.',
+      "A sample label must contain a meaningful name.",
     );
     requireValue(
-      !seasons.has(season),
+      !seasonLabels.has(season),
       `Sample ${season} appears more than once.`,
     );
-    seasons.add(season);
+    seasonLabels.add(season);
   }
 
   requireValue(
     Array.isArray(data.players) && data.players.length > 0,
-    'No players were supplied.',
+    "No players were supplied.",
   );
-  const players = new Set();
+  const playerIds = new Set();
   for (const player of data.players) {
     requireValue(
-      player && typeof player === 'object',
-      'A player record is missing.',
+      player && typeof player === "object",
+      "A player record is missing.",
     );
     requireValue(
-      typeof player.id === 'string' && player.id.trim(),
-      'A player identifier is missing.',
+      typeof player.id === "string" && player.id.trim(),
+      "A player identifier is missing.",
     );
     requireValue(
-      !players.has(player.id),
+      !playerIds.has(player.id),
       `Player identifier ${player.id} appears more than once.`,
     );
-    players.add(player.id);
+    playerIds.add(player.id);
     requireValue(
-      typeof player.name === 'string' && player.name.trim(),
+      typeof player.name === "string" && player.name.trim(),
       `Player ${player.id} has no name.`,
     );
     requireValue(
       Array.isArray(player.profiles) && player.profiles.length > 0,
       `${player.name} has no sample records.`,
     );
-
-    // Profiles are sparse by season. A missing profile differs from a present profile with no events.
     const seenSeasons = new Set();
     for (const profile of player.profiles) {
       requireValue(
-        profile && seasons.has(profile.season),
+        profile && seasonLabels.has(profile.season),
         `${player.name} has an unknown sample.`,
       );
       const context = `${player.name}, ${profile.season}`;
@@ -77,7 +75,7 @@ export function validateDataset(data) {
         `${context} appears more than once.`,
       );
       seenSeasons.add(profile.season);
-      const unloaded = profile.loadState === 'not loaded';
+      const unloaded = profile.loadState === "not loaded";
       requireValue(
         unloaded ? profile.events === null : Array.isArray(profile.events),
         `${context} has no action list.`,
@@ -99,20 +97,21 @@ export function validateDataset(data) {
         continue;
       }
       requireValue(
-        profile.coverage && typeof profile.coverage === 'object',
+        profile.coverage && typeof profile.coverage === "object",
         `${context} needs explicit match coverage.`,
       );
       requireValue(
-        Number.isInteger(profile.coverage.matches) && profile.coverage.matches >= 0,
+        Number.isInteger(profile.coverage.matches) &&
+          profile.coverage.matches >= 0,
         `${context} needs a non-negative match count.`,
       );
       requireValue(
         Array.isArray(profile.coverage.matchIds) &&
-          profile.coverage.matchIds.every((id) => typeof id === 'string'),
+          profile.coverage.matchIds.every((id) => typeof id === "string"),
         `${context} needs a list of match identifiers.`,
       );
       requireValue(
-        typeof profile.coverage.note === 'string',
+        typeof profile.coverage.note === "string",
         `${context} needs a coverage note.`,
       );
       requireValue(
@@ -130,12 +129,12 @@ export function validateDataset(data) {
       profile.events.forEach((event, index) => {
         const where = `${context}, action ${index + 1}`;
         requireValue(
-          event && ['pass', 'shot', 'other'].includes(event.type),
+          event && ["pass", "shot", "other"].includes(event.type),
           `${where} has an unknown action type.`,
         );
-        for (const coordinate of ['x', 'y']) {
+        for (const coordinate of ["x", "y"]) {
           requireValue(
-            typeof event[coordinate] === 'number' &&
+            typeof event[coordinate] === "number" &&
               Number.isFinite(event[coordinate]) &&
               event[coordinate] >= 0 &&
               event[coordinate] <= 100,
@@ -144,7 +143,7 @@ export function validateDataset(data) {
         }
         if (event.id !== undefined) {
           requireValue(
-            typeof event.id === 'string' && event.id.trim(),
+            typeof event.id === "string" && event.id.trim(),
             `${where} has an empty action identifier.`,
           );
           requireValue(
@@ -155,40 +154,40 @@ export function validateDataset(data) {
         }
         if (event.matchId !== undefined)
           requireValue(
-            typeof event.matchId === 'string',
+            typeof event.matchId === "string",
             `${where} has an invalid match identifier.`,
           );
         if (event.matchDate !== undefined)
           requireValue(
-            typeof event.matchDate === 'string',
+            typeof event.matchDate === "string",
             `${where} has an invalid match date.`,
           );
         if (event.minute !== undefined)
           requireValue(
-            typeof event.minute === 'number' &&
+            typeof event.minute === "number" &&
               Number.isFinite(event.minute) &&
               event.minute >= 0,
             `${where} has an invalid minute.`,
           );
         if (event.second !== undefined)
           requireValue(
-            typeof event.second === 'number' &&
+            typeof event.second === "number" &&
               Number.isFinite(event.second) &&
               event.second >= 0 &&
               event.second < 60,
             `${where} has an invalid second.`,
           );
-        if (event.type === 'pass')
+        if (event.type === "pass")
           requireValue(
-            typeof event.complete === 'boolean' || event.complete === null,
+            typeof event.complete === "boolean" || event.complete === null,
             `${where} has no passing outcome.`,
           );
-        if (event.type === 'pass' && event.complete === null)
+        if (event.type === "pass" && event.complete === null)
           unknownPasses += 1;
-        if (event.type === 'shot') {
+        if (event.type === "shot") {
           requireValue(
-            typeof event.goal === 'boolean' &&
-              (typeof event.onTarget === 'boolean' || event.onTarget === null),
+            typeof event.goal === "boolean" &&
+              (typeof event.onTarget === "boolean" || event.onTarget === null),
             `${where} has no shooting outcome.`,
           );
           requireValue(
@@ -200,14 +199,14 @@ export function validateDataset(data) {
       if (profile.summary) {
         const totals = summarize(profile.events);
         const fields = {
-          retainedEvents: 'n',
-          passes: 'passes',
-          knownPasses: 'knownPasses',
-          completedPasses: 'completed',
-          unknownPasses: 'unknownPasses',
-          shots: 'shots',
-          goals: 'goals',
-          shotsOnTarget: 'onTarget',
+          retainedEvents: "n",
+          passes: "passes",
+          knownPasses: "knownPasses",
+          completedPasses: "completed",
+          unknownPasses: "unknownPasses",
+          shots: "shots",
+          goals: "goals",
+          shotsOnTarget: "onTarget",
         };
         for (const [field, total] of Object.entries(fields)) {
           requireValue(
@@ -228,8 +227,8 @@ export function validateDataset(data) {
         );
         requireValue(
           profile.summary.matches === profile.coverage.matches &&
-            profile.summary.matchIds.join(',') ===
-              profile.coverage.matchIds.join(','),
+            profile.summary.matchIds.join(",") ===
+              profile.coverage.matchIds.join(","),
           `${context} indexed matches do not match its coverage.`,
         );
       }
@@ -241,25 +240,26 @@ export function validateDataset(data) {
   }
   const metadata = data.metadata;
   requireValue(
-    typeof metadata?.source === 'string' && metadata.source,
-    'Observed data needs a named source.',
+    typeof metadata?.source === "string" && metadata.source,
+    "Observed data needs a named source.",
   );
   requireValue(
-    typeof metadata.sourceUrl === 'string' &&
-      metadata.sourceUrl.startsWith('https://'),
-    'Observed data needs a secure source URL.',
+    typeof metadata.sourceUrl === "string" &&
+      metadata.sourceUrl.startsWith("https://"),
+    "Observed data needs a secure source URL.",
   );
   requireValue(
-    typeof metadata.commit === 'string' && metadata.commit,
-    'Observed data needs a pinned source commit.',
+    typeof metadata.commit === "string" && metadata.commit,
+    "Observed data needs a pinned source commit.",
   );
   requireValue(
-    typeof metadata.coverageNote === 'string' && metadata.coverageNote,
-    'Observed data needs an explicit coverage note.',
+    typeof metadata.coverageNote === "string" && metadata.coverageNote,
+    "Observed data needs an explicit coverage note.",
   );
   return data;
 }
 
 export async function loadDataset(options) {
-  return validateDataset(await loadSourceDataset(options));
+  const dataset = await loadSourceDataset(options);
+  return validateDataset(dataset);
 }

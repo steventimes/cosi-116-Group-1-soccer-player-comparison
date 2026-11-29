@@ -24,8 +24,6 @@ export function inside(event, region) {
     event.y <= region.y1
   );
 }
-
-// Discrete inspection cells own their lower edges; the pitch's outer edge belongs to the last cell.
 export function insideCell(event, cell) {
   return (
     event.x >= cell.x0 &&
@@ -36,7 +34,6 @@ export function insideCell(event, cell) {
 }
 
 export function summarize(events) {
-  // Unknown outcomes stay in event counts; only known classifications enter their rate denominators.
   const totals = {
     n: events.length,
     passes: 0,
@@ -107,7 +104,6 @@ export function density(events) {
 const densityCache = new WeakMap();
 
 export function densityIndex(data) {
-  // Only loaded profiles need grids; unrequested samples are not blank heatmaps.
   const grids = new Map();
   for (const player of data.players) {
     for (const profile of player.profiles) {

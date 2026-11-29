@@ -89,8 +89,10 @@ function emptyProfiles() {
 }
 
 export function addToProfiles(profiles, match, events, seen, playerIds) {
-  const huffPost = match.sourceId === "huffpost-opta";
-  const convertEvent = huffPost ? convertHuffPostEvent : convertStatsBombEvent;
+  const isHuffPost = match.sourceId === "huffpost-opta";
+  const convertEvent = isHuffPost
+    ? convertHuffPostEvent
+    : convertStatsBombEvent;
   const retainedPlayerIds = new Set();
   for (const playerId of playerIds) {
     if (!PROFILE_MATCH_IDS.get(playerId)?.get(match.season)?.has(match.matchId))
@@ -120,21 +122,17 @@ export function addToProfiles(profiles, match, events, seen, playerIds) {
         `Match ${match.matchId} contains an invalid event record.`,
       );
     }
-    const playerId = huffPost
+    const playerId = isHuffPost
       ? HUFFPOST_PLAYER_IDS.get(match.season)?.get(event.player_id)
       : String(event.player?.id ?? "");
     if (!playerIds.has(playerId)) continue;
-    // Additional focus-player matches do not expand another player's partial sample.
     if (!PROFILE_MATCH_IDS.get(playerId)?.get(match.season)?.has(match.matchId))
       continue;
-    // StatsBomb excludes shootouts before counting source-player events. Opta counts
-    // them as explicit exclusions inside its converter, preserving the source contracts.
-    if (!huffPost && Number(event.period) >= 5) continue;
+    if (!isHuffPost && Number(event.period) >= 5) continue;
     const stats = profiles.get(playerId).get(match.season).coverage.validation;
     const action = convertEvent(event, match, stats, seen);
     if (!action) continue;
-    const playerProfiles = profiles.get(playerId);
-    const profile = playerProfiles.get(match.season);
+    const profile = profiles.get(playerId).get(match.season);
     profile.events.push(action);
     retainedPlayerIds.add(playerId);
     if (action.type === "pass" && action.complete === null)
@@ -154,13 +152,13 @@ async function fetchVerifiedMatch(
   parentSignal,
   reload = false,
 ) {
-  const huffPost = match.sourceId === "huffpost-opta";
-  if (match.sourceId && !huffPost && match.sourceId !== "statsbomb") {
+  const isHuffPost = match.sourceId === "huffpost-opta";
+  if (match.sourceId && !isHuffPost && match.sourceId !== "statsbomb") {
     throw new Error(`Unknown match source ${match.sourceId}.`);
   }
-  const provider = huffPost ? "HuffPost/Opta" : "StatsBomb";
+  const provider = isHuffPost ? "HuffPost/Opta" : "StatsBomb";
   if (
-    huffPost &&
+    isHuffPost &&
     (typeof match.eventUrl !== "string" ||
       !match.eventUrl.startsWith("https://"))
   ) {
@@ -168,7 +166,7 @@ async function fetchVerifiedMatch(
       `HuffPost/Opta match ${match.matchId} needs an explicit HTTPS event URL.`,
     );
   }
-  const url = huffPost
+  const url = isHuffPost
     ? match.eventUrl
     : `${sourceIndex.rawBaseUrl}/${match.eventPath}`;
   const request = requestSignal(parentSignal);
@@ -191,7 +189,7 @@ async function fetchVerifiedMatch(
     let events;
     try {
       const payload = JSON.parse(new TextDecoder().decode(bytes));
-      events = huffPost ? payload?.events : payload;
+      events = isHuffPost ? payload?.events : payload;
     } catch {
       throw new Error(
         `${provider} match ${match.matchId} returned invalid JSON.`,
@@ -216,54 +214,57 @@ async function fetchVerifiedMatch(
     request.dispose();
   }
 }
-
-// Each caller owns its wait; only the last departing consumer cancels a source.
 const matchRequests = new WeakMap();
 function sharedMatch(match, fetchImpl, signal, reload) {
-  let cache = matchRequests.get(fetchImpl);
-  if (!cache) matchRequests.set(fetchImpl, (cache = new Map()));
-  const key = `${match.sourceId}:${match.matchId}:${match.sha256}`;
-  let entry = reload ? null : cache.get(key);
-  if (!entry) {
+  let matchCache = matchRequests.get(fetchImpl);
+  if (!matchCache) {
+    matchCache = new Map();
+    matchRequests.set(fetchImpl, matchCache);
+  }
+  const matchKey = `${match.sourceId}:${match.matchId}:${match.sha256}`;
+  let sharedRequest = reload ? null : matchCache.get(matchKey);
+  if (!sharedRequest) {
     const controller = new AbortController();
-    entry = { controller, consumers: 0, settled: false };
-    cache.set(key, entry);
-    entry.promise = fetchVerifiedMatch(
+    sharedRequest = { controller, consumers: 0, settled: false };
+    matchCache.set(matchKey, sharedRequest);
+    sharedRequest.promise = fetchVerifiedMatch(
       match,
       fetchImpl,
       controller.signal,
       reload,
     ).then(
       (events) => {
-        entry.settled = true;
+        sharedRequest.settled = true;
         return events;
       },
       (error) => {
-        entry.settled = true;
-        if (cache.get(key) === entry) cache.delete(key);
+        sharedRequest.settled = true;
+        if (matchCache.get(matchKey) === sharedRequest)
+          matchCache.delete(matchKey);
         throw error;
       },
     );
   }
-  entry.consumers += 1;
+  sharedRequest.consumers += 1;
   return new Promise((resolve, reject) => {
-    let finished = false;
-    const finish = (callback, value) => {
-      if (finished) return;
-      finished = true;
+    let consumerFinished = false;
+    const finishConsumer = (callback, value) => {
+      if (consumerFinished) return;
+      consumerFinished = true;
       signal.removeEventListener("abort", abort);
-      entry.consumers -= 1;
-      if (!entry.consumers && !entry.settled) {
-        if (cache.get(key) === entry) cache.delete(key);
-        entry.controller.abort();
+      sharedRequest.consumers -= 1;
+      if (!sharedRequest.consumers && !sharedRequest.settled) {
+        if (matchCache.get(matchKey) === sharedRequest)
+          matchCache.delete(matchKey);
+        sharedRequest.controller.abort();
       }
       callback(value);
     };
-    const abort = () => finish(reject, signal.reason);
+    const abort = () => finishConsumer(reject, signal.reason);
     signal.addEventListener("abort", abort, { once: true });
-    entry.promise.then(
-      (events) => finish(resolve, events),
-      (error) => finish(reject, error),
+    sharedRequest.promise.then(
+      (events) => finishConsumer(resolve, events),
+      (error) => finishConsumer(reject, error),
     );
     if (signal.aborted) abort();
   });
@@ -271,7 +272,6 @@ function sharedMatch(match, fetchImpl, signal, reload) {
 
 const datasetCaches = new WeakMap();
 
-/** Load only the requested profiles, using the featured comparison by default. */
 export async function loadSourceDataset({
   season = sourceIndex.defaultSeason,
   playerIds = sourceIndex.featuredPlayerIds,
@@ -300,7 +300,10 @@ export async function loadSourceDataset({
   ]);
   signal?.throwIfAborted();
   let datasetCache = datasetCaches.get(fetchImpl);
-  if (!datasetCache) datasetCaches.set(fetchImpl, (datasetCache = new Map()));
+  if (!datasetCache) {
+    datasetCache = new Map();
+    datasetCaches.set(fetchImpl, datasetCache);
+  }
   if (retry) datasetCache.delete(cacheKey);
   if (datasetCache.has(cacheKey)) return datasetCache.get(cacheKey);
   if (!globalThis.crypto?.subtle)
@@ -309,19 +312,19 @@ export async function loadSourceDataset({
     );
   const profiles = emptyProfiles();
   const seen = new Set();
-  const total = matches.length;
-  let nextIndex = 0;
+  const matchCount = matches.length;
+  let nextMatchIndex = 0;
   const operation = new AbortController();
   const operationSignal = signal
     ? AbortSignal.any([signal, operation.signal])
     : operation.signal;
 
-  async function worker() {
+  async function loadMatches() {
     while (true) {
       operationSignal.throwIfAborted();
-      const index = nextIndex++;
-      if (index >= total) return;
-      const match = matches[index];
+      const matchIndex = nextMatchIndex++;
+      if (matchIndex >= matchCount) return;
+      const match = matches[matchIndex];
       const events = await sharedMatch(
         match,
         fetchImpl,
@@ -335,7 +338,10 @@ export async function loadSourceDataset({
 
   try {
     await Promise.all(
-      Array.from({ length: Math.min(MAX_CONCURRENCY, total) }, worker),
+      Array.from(
+        { length: Math.min(MAX_CONCURRENCY, matchCount) },
+        loadMatches,
+      ),
     );
   } finally {
     operation.abort();
