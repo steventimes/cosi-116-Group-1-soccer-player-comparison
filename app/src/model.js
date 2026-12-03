@@ -25,9 +25,15 @@ export function inside(event, region) {
       const [ax, ay] = previous;
       const [bx, by] = point;
       const cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax);
-      if (Math.abs(cross) < 1e-9 && x >= Math.min(ax, bx) && x <= Math.max(ax, bx) &&
-          y >= Math.min(ay, by) && y <= Math.max(ay, by)) return true;
-      if ((ay > y) !== (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) {
+      if (
+        Math.abs(cross) < 1e-9 &&
+        x >= Math.min(ax, bx) &&
+        x <= Math.max(ax, bx) &&
+        y >= Math.min(ay, by) &&
+        y <= Math.max(ay, by)
+      )
+        return true;
+      if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) {
         contained = !contained;
       }
       previous = point;

@@ -3,7 +3,12 @@ import { GRID_HEIGHT, GRID_WIDTH, isWholeField } from "./model.js";
 const DENSITY_MAX = 1;
 const palette = [
   getComputedStyle(document.documentElement).getPropertyValue("--pitch").trim(),
-  "#49795b", "#a9bc55", "#ffe64a", "#fa4226", "#d52137", "#920e38",
+  "#49795b",
+  "#a9bc55",
+  "#ffe64a",
+  "#fa4226",
+  "#d52137",
+  "#920e38",
 ];
 const colorScale = window.d3
   .scaleSequentialSqrt(window.d3.piecewise(window.d3.interpolateRgb, palette))
@@ -64,10 +69,7 @@ export function createPitchRenderer(grids) {
       const outside = pitch.querySelector(".outside");
       const selection = pitch.querySelector(".selection");
       const hover = pitch.querySelector(".hover-cell");
-      outside.setAttribute(
-        "d",
-        whole ? "" : `M0 0H100V65H0Z ${outline}`,
-      );
+      outside.setAttribute("d", whole ? "" : `M0 0H100V65H0Z ${outline}`);
       selection.toggleAttribute("hidden", whole);
       selection.setAttribute("d", outline);
       hover.toggleAttribute("hidden", !hoverCell);

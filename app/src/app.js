@@ -1,10 +1,15 @@
 import { coverageText, renderCoverage } from "./coverage.js";
-import { AREAS, WHOLE_FIELD, densityIndex, inside, isWholeField } from "./model.js";
+import {
+  AREAS,
+  WHOLE_FIELD,
+  densityIndex,
+  inside,
+  isWholeField,
+} from "./model.js";
 import { createPitchRenderer, paintLegend } from "./pitch.js";
 import { loadDataset } from "./data.js";
 import { renderComparison, renderLocalDetails } from "./comparison.js";
 import { initializeActionTable, renderActionTable } from "./action-table.js";
-
 
 function createApplication(data) {
   const sides = {
@@ -80,14 +85,22 @@ function createApplication(data) {
       isWholeField(state.selection) ? "Whole field" : "Selected area",
     );
     updateCell();
-    renderCoverage(document.getElementById("coverage-current"), selectedProfile("current"));
-    renderCoverage(document.getElementById("coverage-reference"), selectedProfile("reference"));
+    renderCoverage(
+      document.getElementById("coverage-current"),
+      selectedProfile("current"),
+    );
+    renderCoverage(
+      document.getElementById("coverage-reference"),
+      selectedProfile("reference"),
+    );
   }
 
   function clearArea() {
     const popup = document.getElementById("area-comparison");
     if (popup.contains(document.activeElement)) {
-      popup.parentElement.querySelector(".field").focus({ preventScroll: true });
+      popup.parentElement
+        .querySelector(".field")
+        .focus({ preventScroll: true });
     }
     state.drag = null;
     state.selection = { ...WHOLE_FIELD };
@@ -118,8 +131,10 @@ function createApplication(data) {
       return { points: drag.points };
     }
     return {
-      x0: Math.min(drag.x, location.x), x1: Math.max(drag.x, location.x),
-      y0: Math.min(drag.y, location.y), y1: Math.max(drag.y, location.y),
+      x0: Math.min(drag.x, location.x),
+      x1: Math.max(drag.x, location.x),
+      y0: Math.min(drag.y, location.y),
+      y1: Math.max(drag.y, location.y),
     };
   }
 
@@ -132,7 +147,10 @@ function createApplication(data) {
       const start = point(event, field);
       state.drag = {
         ...start,
-        points: document.getElementById("selection-tool").value === "freehand" ? [[start.x, start.y]] : null,
+        points:
+          document.getElementById("selection-tool").value === "freehand"
+            ? [[start.x, start.y]]
+            : null,
         field,
         pointerId: event.pointerId,
       };
@@ -180,8 +198,13 @@ function createApplication(data) {
         document.getElementById("region").value = "custom";
         field.parentElement.append(document.getElementById("area-comparison"));
         state.hoverCell = null;
-      } else if (Math.hypot(location.x - start.x, location.y - start.y) > 2 ||
-                 (start.points && start.points.some(([x, y]) => Math.hypot(x - start.x, y - start.y) > 2))) {
+      } else if (
+        Math.hypot(location.x - start.x, location.y - start.y) > 2 ||
+        (start.points &&
+          start.points.some(
+            ([x, y]) => Math.hypot(x - start.x, y - start.y) > 2,
+          ))
+      ) {
         paintOverlay();
         return;
       } else if (!inside(location, state.selection)) {
@@ -333,7 +356,10 @@ function createApplication(data) {
     .domain([0, overviewMaximum])
     .range([0, 100]);
   function renderOverview() {
-    const query = document.getElementById("player-search").value.toLowerCase().trim();
+    const query = document
+      .getElementById("player-search")
+      .value.toLowerCase()
+      .trim();
     const rows = data.players
       .flatMap((player) =>
         player.profiles.map((profile) => ({ player, profile })),
@@ -378,7 +404,8 @@ function createApplication(data) {
             });
       });
     document.getElementById("overview-empty").hidden = rows.length > 0;
-    document.getElementById("overview-count").textContent = `${rows.length} profiles`;
+    document.getElementById("overview-count").textContent =
+      `${rows.length} profiles`;
   }
   document.getElementById("player-search").oninput = renderOverview;
   renderOverview();
@@ -389,11 +416,16 @@ function createApplication(data) {
     render();
   });
   document.getElementById("clear").addEventListener("click", clearArea);
-  document.getElementById("clear-on-field").addEventListener("click", clearArea);
+  document
+    .getElementById("clear-on-field")
+    .addEventListener("click", clearArea);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (!state.drag && !isWholeField(state.selection) &&
-        !event.target.closest?.("input, select, textarea")) {
+    if (
+      !state.drag &&
+      !isWholeField(state.selection) &&
+      !event.target.closest?.("input, select, textarea")
+    ) {
       clearArea();
       return;
     }

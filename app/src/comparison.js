@@ -83,11 +83,15 @@ export function renderComparison(current, reference, selection, names = {}) {
     ]) {
       document.getElementById(`area-${side}`).title = name ?? "";
       document.getElementById(`area-actions-${side}`).textContent = totals.n;
-      document.getElementById(`area-passes-${side}`).textContent = `${totals.completed} / ${totals.knownPasses}`;
-      document.getElementById(`area-shots-${side}`).textContent = `${totals.goals} / ${totals.shots}`;
+      document.getElementById(`area-passes-${side}`).textContent =
+        `${totals.completed} / ${totals.knownPasses}`;
+      document.getElementById(`area-shots-${side}`).textContent =
+        `${totals.goals} / ${totals.shots}`;
     }
   }
-  document.getElementById("stats-scope").textContent = whole ? "Whole field" : "Selected area";
+  document.getElementById("stats-scope").textContent = whole
+    ? "Whole field"
+    : "Selected area";
   document.getElementById("metrics").innerHTML = [
     metric(
       "Pass completion",
@@ -117,13 +121,15 @@ export function renderComparison(current, reference, selection, names = {}) {
   const scope = whole
     ? "Whole field"
     : selection.points
-    ? "Freehand area"
-    : `Selected area · length ${format(selection.x0, 0)}–${format(selection.x1, 0)}%, width ${format(selection.y0, 0)}–${format(selection.y1, 0)}%`;
+      ? "Freehand area"
+      : `Selected area · length ${format(selection.x0, 0)}–${format(selection.x1, 0)}%, width ${format(selection.y0, 0)}–${format(selection.y1, 0)}%`;
   const counts = document.createElement("span");
   counts.textContent = `${names.current ?? current.season}: ${selected.n} sample actions · ${names.reference ?? reference.season}: ${previous.n} sample actions`;
-  document.getElementById("selection-summary").replaceChildren(
-    document.createTextNode(scope),
-    document.createElement("br"),
-    counts,
-  );
+  document
+    .getElementById("selection-summary")
+    .replaceChildren(
+      document.createTextNode(scope),
+      document.createElement("br"),
+      counts,
+    );
 }
