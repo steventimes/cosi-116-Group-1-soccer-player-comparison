@@ -5,7 +5,6 @@ import { loadDataset } from "./data.js";
 import { renderComparison, renderLocalDetails } from "./comparison.js";
 import { initializeActionTable, renderActionTable } from "./action-table.js";
 
-const element = (id) => document.getElementById(id);
 
 function createApplication(data) {
   const sides = {
@@ -58,11 +57,11 @@ function createApplication(data) {
 
   function render() {
     const names = labels();
-    element("current-label").textContent = names.current;
-    element("reference-label").textContent = names.reference;
-    element("legend-current").textContent =
+    document.getElementById("current-label").textContent = names.current;
+    document.getElementById("reference-label").textContent = names.reference;
+    document.getElementById("legend-current").textContent =
       `A · ${data.players.find((p) => p.id === sides.current.playerId).name}`;
-    element("legend-reference").textContent =
+    document.getElementById("legend-reference").textContent =
       `B · ${data.players.find((p) => p.id === sides.reference.playerId).name}`;
     pitch.drawHeat("current", sides.current.playerId, sides.current.season);
     pitch.drawHeat(
@@ -85,14 +84,14 @@ function createApplication(data) {
       isWholeField(state.selection) ? "Whole field" : "Selected area",
     );
     updateCell();
-    renderCoverage(element("coverage-current"), selectedProfile("current"));
-    renderCoverage(element("coverage-reference"), selectedProfile("reference"));
+    renderCoverage(document.getElementById("coverage-current"), selectedProfile("current"));
+    renderCoverage(document.getElementById("coverage-reference"), selectedProfile("reference"));
   }
 
   function clearArea() {
     state.selection = { ...WHOLE_FIELD };
     state.hoverCell = null;
-    element("region").value = "whole";
+    document.getElementById("region").value = "whole";
     render();
   }
 
@@ -112,7 +111,7 @@ function createApplication(data) {
 
   for (const kind of ["current", "reference"]) {
     pitch.initializePitch(kind);
-    const field = element(`field-${kind}`);
+    const field = document.getElementById(`field-${kind}`);
     field.addEventListener("pointerdown", (event) => {
       if (state.drag || !event.isPrimary || event.button !== 0) return;
       event.preventDefault();
@@ -167,7 +166,7 @@ function createApplication(data) {
       };
       if (region.x1 - region.x0 > 1 && region.y1 - region.y0 > 1) {
         state.selection = region;
-        element("region").value = "custom";
+        document.getElementById("region").value = "custom";
         state.hoverCell = null;
       } else {
         const x = Math.min(90, Math.floor(location.x / 10) * 10);
@@ -224,8 +223,8 @@ function createApplication(data) {
   function renderSelectors(onlySide) {
     for (const side of ["current", "reference"]) {
       if (onlySide && side !== onlySide) continue;
-      const playerSelect = element(`player-${side}`),
-        seasonSelect = element(`season-${side}`);
+      const playerSelect = document.getElementById(`player-${side}`),
+        seasonSelect = document.getElementById(`season-${side}`);
       playerSelect.replaceChildren(
         ...data.players.map((p) => new Option(p.name, p.id)),
       );
@@ -242,13 +241,13 @@ function createApplication(data) {
     sides[side].request?.abort();
     const controller = new AbortController();
     sides[side].request = controller;
-    element(`player-${side}`).disabled = true;
-    element(`season-${side}`).disabled = true;
-    const errorMessage = element(`error-${side}`);
-    const retryButton = element(`retry-${side}`);
+    document.getElementById(`player-${side}`).disabled = true;
+    document.getElementById(`season-${side}`).disabled = true;
+    const errorMessage = document.getElementById(`error-${side}`);
+    const retryButton = document.getElementById(`retry-${side}`);
     errorMessage.hidden = true;
     retryButton.hidden = true;
-    element(`progress-${side}`).textContent =
+    document.getElementById(`progress-${side}`).textContent =
       `Loading ${data.players.find((p) => p.id === playerId).name}, ${season}…`;
     try {
       let next = data.players
@@ -285,15 +284,15 @@ function createApplication(data) {
       renderSelectors(side);
     } finally {
       if (sides[side].request === controller) {
-        element(`progress-${side}`).textContent = "";
+        document.getElementById(`progress-${side}`).textContent = "";
         sides[side].request = null;
-        element(`player-${side}`).disabled = false;
-        element(`season-${side}`).disabled = false;
+        document.getElementById(`player-${side}`).disabled = false;
+        document.getElementById(`season-${side}`).disabled = false;
       }
     }
   }
   for (const side of ["current", "reference"]) {
-    element(`player-${side}`).onchange = (event) => {
+    document.getElementById(`player-${side}`).onchange = (event) => {
       const player = data.players.find((p) => p.id === event.target.value);
       const season = sides[side].season;
       const next =
@@ -301,7 +300,7 @@ function createApplication(data) {
         player.profiles.at(-1);
       selectProfile(side, player.id, next.season);
     };
-    element(`season-${side}`).onchange = (event) =>
+    document.getElementById(`season-${side}`).onchange = (event) =>
       selectProfile(side, sides[side].playerId, event.target.value);
   }
   renderSelectors();
@@ -315,7 +314,7 @@ function createApplication(data) {
     .domain([0, overviewMaximum])
     .range([0, 100]);
   function renderOverview() {
-    const query = element("player-search").value.toLowerCase().trim();
+    const query = document.getElementById("player-search").value.toLowerCase().trim();
     const rows = data.players
       .flatMap((player) =>
         player.profiles.map((profile) => ({ player, profile })),
@@ -355,24 +354,24 @@ function createApplication(data) {
             .text(label)
             .on("click", () => {
               selectProfile(side, player.id, profile.season);
-              element("profiles-overview").open = false;
+              document.getElementById("profiles-overview").open = false;
               document
                 .querySelector(".controls")
                 .scrollIntoView({ block: "start" });
             });
       });
-    element("overview-empty").hidden = rows.length > 0;
-    element("overview-count").textContent = `${rows.length} profiles`;
+    document.getElementById("overview-empty").hidden = rows.length > 0;
+    document.getElementById("overview-count").textContent = `${rows.length} profiles`;
   }
-  element("player-search").oninput = renderOverview;
+  document.getElementById("player-search").oninput = renderOverview;
   renderOverview();
-  element("region").addEventListener("change", (event) => {
+  document.getElementById("region").addEventListener("change", (event) => {
     if (event.target.value === "custom") return;
     state.selection = { ...AREAS[event.target.value] };
     state.hoverCell = null;
     render();
   });
-  element("clear").addEventListener("click", clearArea);
+  document.getElementById("clear").addEventListener("click", clearArea);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     state.drag = null;
@@ -388,25 +387,25 @@ async function start(retry = false) {
   controls.forEach((control) => {
     control.disabled = true;
   });
-  element("data-error").hidden = true;
-  element("initial-progress").hidden = false;
-  element("retry-start").hidden = true;
+  document.getElementById("data-error").hidden = true;
+  document.getElementById("initial-progress").hidden = false;
+  document.getElementById("retry-start").hidden = true;
   try {
     const dataset = await loadDataset({ retry });
     createApplication(dataset);
     document.querySelectorAll("button, select").forEach((control) => {
       if (control.id !== "actions-csv") control.disabled = false;
     });
-    element("workspace").hidden = false;
+    document.getElementById("workspace").hidden = false;
   } catch (error) {
-    element("data-error").textContent =
+    document.getElementById("data-error").textContent =
       `Data could not be loaded. ${error.message}`;
-    element("data-error").hidden = false;
-    element("retry-start").hidden = false;
-    element("retry-start").disabled = false;
-    element("retry-start").onclick = () => start(true);
+    document.getElementById("data-error").hidden = false;
+    document.getElementById("retry-start").hidden = false;
+    document.getElementById("retry-start").disabled = false;
+    document.getElementById("retry-start").onclick = () => start(true);
   } finally {
-    element("initial-progress").hidden = true;
+    document.getElementById("initial-progress").hidden = true;
   }
 }
 await start();

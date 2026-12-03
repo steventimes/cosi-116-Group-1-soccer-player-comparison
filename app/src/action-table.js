@@ -1,6 +1,5 @@
 import { inside } from "./model.js";
 
-const element = (id) => document.getElementById(id);
 const FILTERS = {
   all: { label: "All actions", test: () => true },
   pass: { label: "Passes", test: (event) => event.type === "pass" },
@@ -99,7 +98,7 @@ function draw() {
     );
   });
 
-  element("actions-count").textContent =
+  document.getElementById("actions-count").textContent =
     `${view.profileName} · ${scope} · ${view.rows.length} of ${inArea} actions in this area shown (${FILTERS[view.filter].label.toLowerCase()})`;
   window.d3
     .select("#actions-body")
@@ -130,12 +129,12 @@ function draw() {
     });
 
   const empty = view.rows.length === 0;
-  element("actions-empty").hidden = !empty;
-  element("actions-empty").textContent = profile?.events?.length
+  document.getElementById("actions-empty").hidden = !empty;
+  document.getElementById("actions-empty").textContent = profile?.events?.length
     ? `No ${FILTERS[view.filter].label.toLowerCase()} start inside this area for ${view.profileName}. Try another filter or reset the area.`
     : `${view.profileName} has no located actions in this sample.`;
-  element("actions-scroll").hidden = empty;
-  element("actions-csv").disabled = empty;
+  document.getElementById("actions-scroll").hidden = empty;
+  document.getElementById("actions-csv").disabled = empty;
 }
 export function renderActionTable(current, reference, names, selection, scope) {
   latest = {
@@ -159,5 +158,5 @@ export function initializeActionTable() {
       draw();
     });
   });
-  element("actions-csv").addEventListener("click", downloadCsv);
+  document.getElementById("actions-csv").addEventListener("click", downloadCsv);
 }

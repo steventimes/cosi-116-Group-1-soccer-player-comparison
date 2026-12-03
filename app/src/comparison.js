@@ -1,6 +1,5 @@
 import { inside, insideCell, isWholeField, summarize } from "./model.js";
 
-const element = (id) => document.getElementById(id);
 const format = (number, digits = 1) =>
   number.toLocaleString("en-US", {
     minimumFractionDigits: digits,
@@ -43,12 +42,12 @@ export function renderLocalDetails(
   names = {},
 ) {
   if (!cell) {
-    element("cell-place").textContent =
+    document.getElementById("cell-place").textContent =
       "Hover over or tap either field for action counts.";
-    element("cell-details").replaceChildren();
+    document.getElementById("cell-details").replaceChildren();
     return;
   }
-  element("cell-place").textContent =
+  document.getElementById("cell-place").textContent =
     `Length ${cell.x0}–${cell.x1}%, width ${cell.y0}–${cell.y1}%.`;
   const rows = [current, reference].map((profile, index) => {
     const totals = summarize(
@@ -65,7 +64,7 @@ export function renderLocalDetails(
     row.append(title, document.createElement("br"), detail);
     return row;
   });
-  element("cell-details").replaceChildren(...rows);
+  document.getElementById("cell-details").replaceChildren(...rows);
 }
 
 export function renderComparison(current, reference, selection, names = {}) {
@@ -76,8 +75,8 @@ export function renderComparison(current, reference, selection, names = {}) {
     reference.events.filter((event) => inside(event, selection)),
   );
   const whole = isWholeField(selection);
-  element("stats-scope").textContent = whole ? "Whole field" : "Selected area";
-  element("metrics").innerHTML = [
+  document.getElementById("stats-scope").textContent = whole ? "Whole field" : "Selected area";
+  document.getElementById("metrics").innerHTML = [
     metric(
       "Pass completion",
       "Completed passes / passes with known outcome",
@@ -108,7 +107,7 @@ export function renderComparison(current, reference, selection, names = {}) {
     : `Selected area · length ${format(selection.x0, 0)}–${format(selection.x1, 0)}%, width ${format(selection.y0, 0)}–${format(selection.y1, 0)}%`;
   const counts = document.createElement("span");
   counts.textContent = `${names.current ?? current.season}: ${selected.n} sample actions · ${names.reference ?? reference.season}: ${previous.n} sample actions`;
-  element("selection-summary").replaceChildren(
+  document.getElementById("selection-summary").replaceChildren(
     document.createTextNode(scope),
     document.createElement("br"),
     counts,
