@@ -52,7 +52,7 @@ export function renderLocalDetails(
   const rows = [current, reference].map((profile, index) => {
     const totals = summarize(
       profile.events.filter(
-        (event) => inside(event, selection) && insideCell(event, cell),
+        (event) => insideCell(event, cell) && inside(event, selection),
       ),
     );
     const row = document.createElement("div");
@@ -75,6 +75,18 @@ export function renderComparison(current, reference, selection, names = {}) {
     reference.events.filter((event) => inside(event, selection)),
   );
   const whole = isWholeField(selection);
+  document.getElementById("area-comparison").hidden = whole;
+  if (!whole) {
+    for (const [side, totals, name] of [
+      ["a", selected, names.current],
+      ["b", previous, names.reference],
+    ]) {
+      document.getElementById(`area-${side}`).title = name ?? "";
+      document.getElementById(`area-actions-${side}`).textContent = totals.n;
+      document.getElementById(`area-passes-${side}`).textContent = `${totals.completed} / ${totals.knownPasses}`;
+      document.getElementById(`area-shots-${side}`).textContent = `${totals.goals} / ${totals.shots}`;
+    }
+  }
   document.getElementById("stats-scope").textContent = whole ? "Whole field" : "Selected area";
   document.getElementById("metrics").innerHTML = [
     metric(
@@ -104,6 +116,8 @@ export function renderComparison(current, reference, selection, names = {}) {
   ].join("");
   const scope = whole
     ? "Whole field"
+    : selection.points
+    ? "Freehand area"
     : `Selected area · length ${format(selection.x0, 0)}–${format(selection.x1, 0)}%, width ${format(selection.y0, 0)}–${format(selection.y1, 0)}%`;
   const counts = document.createElement("span");
   counts.textContent = `${names.current ?? current.season}: ${selected.n} sample actions · ${names.reference ?? reference.season}: ${previous.n} sample actions`;

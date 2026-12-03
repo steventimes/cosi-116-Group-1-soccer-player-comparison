@@ -81,8 +81,9 @@ function draw() {
   const { profiles, names, selection, scope } = latest;
   const profile = profiles[view.side];
   view.profileName = names[view.side];
-  view.rows = actionsInArea(profile?.events, selection, view.filter);
-  const inArea = actionsInArea(profile?.events, selection).length;
+  const areaEvents = actionsInArea(profile?.events, selection);
+  const inArea = areaEvents.length;
+  view.rows = view.filter === "all" ? areaEvents : areaEvents.filter(FILTERS[view.filter].test);
   document.querySelectorAll("[data-action-side]").forEach((button) => {
     button.setAttribute(
       "aria-pressed",

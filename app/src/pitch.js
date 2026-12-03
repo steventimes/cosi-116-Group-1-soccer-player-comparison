@@ -1,9 +1,12 @@
 import { GRID_HEIGHT, GRID_WIDTH, isWholeField } from "./model.js";
 
 const DENSITY_MAX = 1;
-const interpolate = window.d3.interpolateGreens;
+const palette = [
+  getComputedStyle(document.documentElement).getPropertyValue("--pitch").trim(),
+  "#49795b", "#a9bc55", "#ffe64a", "#fa4226", "#d52137", "#920e38",
+];
 const colorScale = window.d3
-  .scaleSequentialSqrt(interpolate)
+  .scaleSequentialSqrt(window.d3.piecewise(window.d3.interpolateRgb, palette))
   .domain([0, DENSITY_MAX])
   .clamp(true);
 const color = (value) => {
@@ -12,9 +15,8 @@ const color = (value) => {
 };
 
 export function paintLegend() {
-  const stops = window.d3.range(0, 1.001, 0.1).map(interpolate);
   document.getElementById("heat-gradient").style.background =
-    `linear-gradient(90deg, ${stops.join(", ")})`;
+    `linear-gradient(90deg in srgb, ${palette.join(", ")})`;
   document.getElementById("heat-scale-mid").textContent = `${DENSITY_MAX / 4}%`;
   document.getElementById("heat-scale-max").textContent = `≥ ${DENSITY_MAX}%`;
 }
@@ -44,7 +46,7 @@ export function createPitchRenderer(grids) {
       '<rect class="pitch-line" x=".4" y=".4" width="99.2" height="64.2"/><path class="pitch-line" d="M50 .4V64.6 M.4 17H17V48H.4 M99.6 17H83V48H99.6 M.4 25H6V40H.4 M99.6 25H94V40H99.6"/><circle class="pitch-line" cx="50" cy="32.5" r="8.7"/><circle class="pitch-line" cx="50" cy="32.5" r=".45"/>';
     for (const [tag, attrs] of [
       ["path", { class: "outside", "fill-rule": "evenodd" }],
-      ["rect", { class: "selection", hidden: true }],
+      ["path", { class: "selection", hidden: true }],
       ["rect", { class: "hover-cell", hidden: true }],
     ]) {
       const node = window.d3.select(pitch).append(tag);
@@ -54,22 +56,20 @@ export function createPitchRenderer(grids) {
 
   function paintOverlay(region, hoverCell) {
     const whole = isWholeField(region);
+    const outline = region.points
+      ? "M" + region.points.map(([x, y]) => `${x} ${y * 0.65}`).join("L") + "Z"
+      : `M${region.x0} ${region.y0 * 0.65}H${region.x1}V${region.y1 * 0.65}H${region.x0}Z`;
     for (const kind of ["current", "reference"]) {
       const pitch = document.getElementById(`pitch-${kind}`);
       const outside = pitch.querySelector(".outside");
-      const rectangle = pitch.querySelector(".selection");
+      const selection = pitch.querySelector(".selection");
       const hover = pitch.querySelector(".hover-cell");
-      const x = region.x0;
-      const y = region.y0 * 0.65;
-      const width = region.x1 - region.x0;
-      const height = (region.y1 - region.y0) * 0.65;
       outside.setAttribute(
         "d",
-        whole ? "" : `M0 0H100V65H0Z M${x} ${y}v${height}h${width}v${-height}Z`,
+        whole ? "" : `M0 0H100V65H0Z ${outline}`,
       );
-      rectangle.toggleAttribute("hidden", whole);
-      for (const [key, value] of Object.entries({ x, y, width, height }))
-        rectangle.setAttribute(key, value);
+      selection.toggleAttribute("hidden", whole);
+      selection.setAttribute("d", outline);
       hover.toggleAttribute("hidden", !hoverCell);
       if (hoverCell) {
         const cell = {

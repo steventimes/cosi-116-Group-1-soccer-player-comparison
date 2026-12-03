@@ -19,7 +19,7 @@
       <div id="workspace" hidden>
       <div class="controls">
         <div class="profile-controls">
-          <h2>Profile A</h2>
+          <h2 id="heading-current" tabindex="-1">Profile A</h2>
           <label>Player<select id="player-current" aria-label="Player for profile A"></select></label
           ><label
             >Competition<select id="season-current" aria-label="Competition for profile A"></select
@@ -30,7 +30,7 @@
           <button id="retry-current" hidden>Retry</button>
         </div>
         <div class="profile-controls">
-          <h2>Profile B</h2>
+          <h2 id="heading-reference" tabindex="-1">Profile B</h2>
           <label>Player<select id="player-reference" aria-label="Player for profile B"></select></label
           ><label
             >Competition<select id="season-reference" aria-label="Competition for profile B"></select
@@ -45,18 +45,25 @@
         <section class="panel" aria-label="Player heatmaps">
           <div class="map-title">
             <h2>Action locations</h2>
-            <p class="small">Drag on either field to compare an area.</p>
+            <label>Selection tool
+              <select id="selection-tool">
+                <option value="rectangle">Rectangle</option>
+                <option value="freehand">Freehand</option>
+              </select>
+            </label>
           </div>
+          <p class="small field-instructions">Drag on either field to select. In Freehand mode, draw around the area and release to close it. Click or tap outside the selection, or press Escape, to clear.</p>
           <div class="pitches">
             <div>
               <div class="field-label">
                 <span class="season-name" id="current-label"></span
                 ><span class="small">Profile A</span>
               </div>
+              <div class="attack-direction" aria-hidden="true">Attack</div>
               <div
                 class="field"
                 id="field-current"
-                aria-label="Profile A heatmap"
+                aria-label="Profile A heatmap, attacking from left to right"
               >
                 <canvas
                   id="heat-current"
@@ -71,18 +78,33 @@
                 ></svg>
               </div>
               <div class="directions">
-                <span>Own goal 0%</span><span>Opponent goal 100% →</span>
+                <span>Own goal 0%</span><span>Opponent goal 100%</span>
               </div>
+              <section class="area-comparison" id="area-comparison" aria-label="Selected area comparison" hidden>
+                <div class="area-comparison-header">
+                  <strong>Selected area</strong>
+                  <button type="button" id="clear-on-field">Clear selection</button>
+                </div>
+                <table aria-label="Counts for both profiles in the selected area">
+                  <thead><tr><td></td><th scope="col" id="area-a">A</th><th scope="col" id="area-b">B</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Actions</th><td id="area-actions-a"></td><td id="area-actions-b"></td></tr>
+                    <tr><th scope="row">Passes completed / known</th><td id="area-passes-a"></td><td id="area-passes-b"></td></tr>
+                    <tr><th scope="row">Goals / shots</th><td id="area-shots-a"></td><td id="area-shots-b"></td></tr>
+                  </tbody>
+                </table>
+              </section>
             </div>
             <div class="reference">
               <div class="field-label">
                 <span class="season-name" id="reference-label"></span
                 ><span class="small">Profile B</span>
               </div>
+              <div class="attack-direction" aria-hidden="true">Attack</div>
               <div
                 class="field"
                 id="field-reference"
-                aria-label="Profile B heatmap"
+                aria-label="Profile B heatmap, attacking from left to right"
               >
                 <canvas
                   id="heat-reference"
@@ -97,7 +119,7 @@
                 ></svg>
               </div>
               <div class="directions">
-                <span>Own goal 0%</span><span>Opponent goal 100% →</span>
+                <span>Own goal 0%</span><span>Opponent goal 100%</span>
               </div>
             </div>
           </div>
@@ -111,7 +133,7 @@
               </div>
             </div>
             <span class="density-unit"
-              >Share of each profile's actions per smoothed grid cell.<br />Same scale for both fields. Values above 1% use the darkest shade.</span
+              >Share of each profile's actions per smoothed grid cell.<br />Both fields use the same scale. Red marks the highest densities.</span
             >
           </div>
           <div class="selection-tools">
@@ -123,7 +145,7 @@
                 <option value="attacking">Attacking third</option>
                 <option value="upper">Top sideline area</option>
                 <option value="lower">Bottom sideline area</option>
-                <option value="custom" disabled>Custom rectangle</option>
+                <option value="custom" disabled>Custom area</option>
               </select></label
             ><button id="clear">Reset area</button>
           </div>

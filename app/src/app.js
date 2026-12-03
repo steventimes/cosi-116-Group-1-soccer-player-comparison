@@ -1,5 +1,5 @@
 import { coverageText, renderCoverage } from "./coverage.js";
-import { AREAS, WHOLE_FIELD, densityIndex, isWholeField } from "./model.js";
+import { AREAS, WHOLE_FIELD, densityIndex, inside, isWholeField } from "./model.js";
 import { createPitchRenderer, paintLegend } from "./pitch.js";
 import { loadDataset } from "./data.js";
 import { renderComparison, renderLocalDetails } from "./comparison.js";
@@ -36,6 +36,8 @@ function createApplication(data) {
   let pitch;
   function rebuildPitch() {
     pitch = createPitchRenderer(densityIndex(data).grids);
+    for (const [side, profile] of Object.entries(sides))
+      pitch.drawHeat(side, profile.playerId, profile.season);
   }
   rebuildPitch();
   paintLegend();
@@ -63,12 +65,6 @@ function createApplication(data) {
       `A · ${data.players.find((p) => p.id === sides.current.playerId).name}`;
     document.getElementById("legend-reference").textContent =
       `B · ${data.players.find((p) => p.id === sides.reference.playerId).name}`;
-    pitch.drawHeat("current", sides.current.playerId, sides.current.season);
-    pitch.drawHeat(
-      "reference",
-      sides.reference.playerId,
-      sides.reference.season,
-    );
     paintOverlay();
     renderComparison(
       selectedProfile("current"),
@@ -89,6 +85,11 @@ function createApplication(data) {
   }
 
   function clearArea() {
+    const popup = document.getElementById("area-comparison");
+    if (popup.contains(document.activeElement)) {
+      popup.parentElement.querySelector(".field").focus({ preventScroll: true });
+    }
+    state.drag = null;
     state.selection = { ...WHOLE_FIELD };
     state.hoverCell = null;
     document.getElementById("region").value = "whole";
@@ -109,14 +110,29 @@ function createApplication(data) {
     };
   }
 
+  function draggedArea(drag, location) {
+    if (drag.points) {
+      const last = drag.points.at(-1);
+      if (Math.hypot(location.x - last[0], location.y - last[1]) >= 0.4)
+        drag.points.push([location.x, location.y]);
+      return { points: drag.points };
+    }
+    return {
+      x0: Math.min(drag.x, location.x), x1: Math.max(drag.x, location.x),
+      y0: Math.min(drag.y, location.y), y1: Math.max(drag.y, location.y),
+    };
+  }
+
   for (const kind of ["current", "reference"]) {
     pitch.initializePitch(kind);
     const field = document.getElementById(`field-${kind}`);
     field.addEventListener("pointerdown", (event) => {
       if (state.drag || !event.isPrimary || event.button !== 0) return;
       event.preventDefault();
+      const start = point(event, field);
       state.drag = {
-        ...point(event, field),
+        ...start,
+        points: document.getElementById("selection-tool").value === "freehand" ? [[start.x, start.y]] : null,
         field,
         pointerId: event.pointerId,
       };
@@ -133,17 +149,13 @@ function createApplication(data) {
         state.drag.field === field &&
         state.drag.pointerId === event.pointerId
       ) {
-        paintOverlay({
-          x0: Math.min(state.drag.x, location.x),
-          x1: Math.max(state.drag.x, location.x),
-          y0: Math.min(state.drag.y, location.y),
-          y1: Math.max(state.drag.y, location.y),
-        });
+        paintOverlay(draggedArea(state.drag, location));
         return;
       }
       if (state.drag) return;
       const x = Math.min(90, Math.floor(location.x / 10) * 10);
       const y = Math.min(90, Math.floor(location.y / 10) * 10);
+      if (state.hoverCell?.x0 === x && state.hoverCell.y0 === y) return;
       state.hoverCell = { x0: x, y0: y, x1: x + 10, y1: y + 10 };
       paintOverlay();
       updateCell();
@@ -158,16 +170,23 @@ function createApplication(data) {
       const location = point(event, field);
       const start = state.drag;
       state.drag = null;
-      const region = {
-        x0: Math.min(start.x, location.x),
-        x1: Math.max(start.x, location.x),
-        y0: Math.min(start.y, location.y),
-        y1: Math.max(start.y, location.y),
-      };
-      if (region.x1 - region.x0 > 1 && region.y1 - region.y0 > 1) {
+      const region = draggedArea(start, location);
+      const hull = region.points && window.d3.polygonHull(region.points);
+      const hasArea = region.points
+        ? hull && Math.abs(window.d3.polygonArea(hull)) > 1
+        : region.x1 - region.x0 > 1 && region.y1 - region.y0 > 1;
+      if (hasArea) {
         state.selection = region;
         document.getElementById("region").value = "custom";
+        field.parentElement.append(document.getElementById("area-comparison"));
         state.hoverCell = null;
+      } else if (Math.hypot(location.x - start.x, location.y - start.y) > 2 ||
+                 (start.points && start.points.some(([x, y]) => Math.hypot(x - start.x, y - start.y) > 2))) {
+        paintOverlay();
+        return;
+      } else if (!inside(location, state.selection)) {
+        clearArea();
+        return;
       } else {
         const x = Math.min(90, Math.floor(location.x / 10) * 10);
         const y = Math.min(90, Math.floor(location.y / 10) * 10);
@@ -355,9 +374,7 @@ function createApplication(data) {
             .on("click", () => {
               selectProfile(side, player.id, profile.season);
               document.getElementById("profiles-overview").open = false;
-              document
-                .querySelector(".controls")
-                .scrollIntoView({ block: "start" });
+              document.getElementById(`heading-${side}`).focus();
             });
       });
     document.getElementById("overview-empty").hidden = rows.length > 0;
@@ -372,8 +389,14 @@ function createApplication(data) {
     render();
   });
   document.getElementById("clear").addEventListener("click", clearArea);
+  document.getElementById("clear-on-field").addEventListener("click", clearArea);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (!state.drag && !isWholeField(state.selection) &&
+        !event.target.closest?.("input, select, textarea")) {
+      clearArea();
+      return;
+    }
     state.drag = null;
     state.hoverCell = null;
     paintOverlay();

@@ -5,7 +5,7 @@
   --line: #dce2dd;
   --current: #b4552e;
   --reference: #496a80;
-  --pitch: #f7fcf5;
+  --pitch: #345b4b;
 }
 * {
   box-sizing: border-box;
@@ -22,6 +22,8 @@ button, select, input {
 }
 button, summary {
   cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
 }
 button, select, input {
   border: 1px solid #b8c3bb;
@@ -30,22 +32,24 @@ button, select, input {
 }
 button {
   padding: 8px 12px;
-  min-height: 40px;
 }
-button:hover {
-  background: #f3f5f2;
-  border-color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    background: #f3f5f2;
+    border-color: var(--text);
+  }
 }
 button:disabled {
   opacity: .55;
   cursor: default;
 }
 select {
-  height: 40px;
+  height: 44px;
   padding: 6px 28px 6px 10px;
   max-width: 100%;
 }
 input {
+  min-height: 44px;
   padding: 8px 10px;
   min-width: 0;
 }
@@ -169,6 +173,54 @@ a {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+.field-instructions {
+  margin-bottom: 12px;
+}
+.pitches > div {
+  position: relative;
+}
+.area-comparison {
+  position: absolute;
+  right: 6px;
+  bottom: 1.7rem;
+  max-width: calc(100% - 12px);
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: 0 2px 8px #0002;
+  font-size: 12px;
+  pointer-events: none;
+}
+.area-comparison-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.area-comparison button {
+  pointer-events: auto;
+  padding: 3px 6px;
+}
+.area-comparison table {
+  width: auto;
+  min-width: 0;
+}
+.area-comparison th, .area-comparison td {
+  padding: 2px 5px;
+  text-align: right;
+}
+.area-comparison th[scope="row"] {
+  text-align: left;
+}
+@media (max-width: 600px) {
+  .area-comparison {
+    position: static;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 4px;
+  }
+}
 .field-label {
   display: flex;
   flex-direction: column;
@@ -185,10 +237,29 @@ a {
 .reference .season-name {
   color: var(--reference);
 }
+.attack-direction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 3px 0;
+  background: var(--pitch);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.attack-direction::after {
+  content: "";
+  width: 34px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(0 38%, 77% 38%, 77% 0, 100% 50%, 77% 100%, 77% 62%, 0 62%);
+}
 .field {
   position: relative;
   aspect-ratio: 100/65;
   background: var(--pitch);
+  outline: 1px solid #62786c;
   touch-action: none;
   cursor: crosshair;
   overflow: hidden;
@@ -205,8 +276,8 @@ a {
 }
 .pitch-line {
   fill: none;
-  stroke: #4a5a52;
-  stroke-opacity: .6;
+  stroke: #152e27;
+  stroke-opacity: .9;
   stroke-width: .35;
 }
 .selection {
@@ -216,13 +287,15 @@ a {
   stroke-dasharray: 1.2 .7;
   pointer-events: none;
 }
+.selection, .hover-cell, .pitch-line {
+  filter: drop-shadow(0 0 .22px white);
+}
 .hover-cell {
   fill: none;
   stroke: var(--text);
   stroke-width: .35;
   pointer-events: none;
 }
-/* Darker means more actions, so the selection mask fades the outside. */
 .outside {
   fill: #fff;
   opacity: .7;
@@ -473,7 +546,6 @@ thead th {
   font-size: 13px;
 }
 .overview-scroll button {
-  min-height: 40px;
   white-space: nowrap;
 }
 .overview-scroll .compare-actions {
