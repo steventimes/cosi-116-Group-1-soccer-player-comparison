@@ -51,8 +51,15 @@
                 <option value="freehand">Freehand</option>
               </select>
             </label>
+            <label>Heatmap colors
+              <select id="heat-colors">
+                <option value="standard">Standard</option>
+                <option value="red-green">Red–green color-blind safe</option>
+                <option value="blue-yellow">Blue–yellow color-blind safe</option>
+              </select>
+            </label>
           </div>
-          <p class="small field-instructions">Drag on either field to select. In Freehand mode, draw around the area and release to close it. Click or tap outside the selection, or press Escape, to clear.</p>
+          <p class="small field-instructions">Drag on either field to select. In Freehand mode, draw around the area and release to close it. Click or tap outside the selection, or press Escape, to clear. Hover over, tap, or focus a field and use the arrow keys to see counts for one cell.</p>
           <div class="pitches">
             <div>
               <div class="field-label">
@@ -80,17 +87,18 @@
               <div class="directions">
                 <span>Own goal 0%</span><span>Opponent goal 100%</span>
               </div>
-              <section class="area-comparison" id="area-comparison" aria-label="Selected area comparison" hidden>
+              <section class="area-comparison" id="area-comparison" aria-label="Local detail" aria-live="polite" hidden>
                 <div class="area-comparison-header">
-                  <strong>Selected area</strong>
+                  <strong id="area-title">Selected area</strong>
                   <button type="button" id="clear-on-field">Clear selection</button>
                 </div>
-                <table aria-label="Counts for both profiles in the selected area">
-                  <thead><tr><td></td><th scope="col" id="area-a">A</th><th scope="col" id="area-b">B</th></tr></thead>
+                <table aria-label="Counts for both profiles">
+                  <thead><tr><td></td><th scope="col" id="area-a"><i class="key"></i>A</th><th scope="col" id="area-b"><i class="key ref"></i>B</th></tr></thead>
                   <tbody>
                     <tr><th scope="row">Actions</th><td id="area-actions-a"></td><td id="area-actions-b"></td></tr>
                     <tr><th scope="row">Passes completed / known</th><td id="area-passes-a"></td><td id="area-passes-b"></td></tr>
                     <tr><th scope="row">Goals / shots</th><td id="area-shots-a"></td><td id="area-shots-b"></td></tr>
+                    <tr><th scope="row">On target / known</th><td id="area-target-a"></td><td id="area-target-b"></td></tr>
                   </tbody>
                 </table>
               </section>
@@ -133,7 +141,7 @@
               </div>
             </div>
             <span class="density-unit"
-              >Share of each profile's actions per smoothed grid cell.<br />Both fields use the same scale. Red marks the highest densities.</span
+              >Share of each profile's actions per smoothed grid cell.<br />Both fields use the same scale. The right end of the bar marks the highest densities.</span
             >
           </div>
           <div class="selection-tools">
@@ -180,16 +188,6 @@
               Rates use actions starting in the selected area. Unknown outcomes are excluded from completion and target rates. A dash means the rate cannot be calculated.
               A completed pass reaches a teammate. A shot on target would enter the goal without a goalkeeper's save.
             </p>
-          </section>
-          <section class="panel cell-panel" aria-label="Details on demand">
-            <h2 class="cell-title">Local detail</h2>
-            <p class="cell-place" id="cell-place">
-              Hover over or tap either field for action counts.
-            </p>
-            <p class="small">
-              Keyboard: focus a field and use the arrow keys. Escape clears.
-            </p>
-            <div id="cell-details" class="cell-rows"></div>
           </section>
         </aside>
       </div>

@@ -34,37 +34,37 @@ function metric(label, formula, key, denominator, selected, reference) {
   return `<section class="metric" data-metric="${key}" data-current-n="${selected[key]}" data-current-d="${selected[denominator]}" data-reference-n="${reference[key]}" data-reference-d="${reference[denominator]}"><h3 class="metric-label">${label}</h3><p class="formula">${formula}</p>${row(selected, false)}${row(reference, true)}</section>`;
 }
 
-export function renderLocalDetails(
-  current,
-  reference,
-  selection,
-  cell,
-  names = {},
-) {
-  if (!cell) {
-    document.getElementById("cell-place").textContent =
-      "Hover over or tap either field for action counts.";
-    document.getElementById("cell-details").replaceChildren();
-    return;
-  }
-  document.getElementById("cell-place").textContent =
-    `Length ${cell.x0}–${cell.x1}%, width ${cell.y0}–${cell.y1}%.`;
-  const rows = [current, reference].map((profile, index) => {
+// The floating card on the pitch: the hovered cell when it lies in the selection,
+// otherwise the whole selection. Hidden when there is neither a selection nor a cell.
+export function renderDetailCard(current, reference, selection, cell, names = {}) {
+  const whole = isWholeField(selection);
+  const card = document.getElementById("area-comparison");
+  card.hidden = whole && !cell;
+  if (card.hidden) return;
+  const showCell = cell && inside({ x: cell.x0 + 5, y: cell.y0 + 5 }, selection);
+  document.getElementById("clear-on-field").hidden = whole;
+  document.getElementById("area-title").textContent = showCell
+    ? `Length ${cell.x0}–${cell.x1}%, width ${cell.y0}–${cell.y1}%${whole ? "" : " · in selection"}`
+    : "Selected area";
+  for (const [side, profile, name] of [
+    ["a", current, names.current],
+    ["b", reference, names.reference],
+  ]) {
     const totals = summarize(
       profile.events.filter(
-        (event) => insideCell(event, cell) && inside(event, selection),
+        (event) =>
+          inside(event, selection) && (!showCell || insideCell(event, cell)),
       ),
     );
-    const row = document.createElement("div");
-    row.className = "cell-row";
-    const title = document.createElement("strong");
-    title.textContent = `${names[index === 0 ? "current" : "reference"] ?? profile.season} · ${totals.n} actions`;
-    const detail = document.createElement("span");
-    detail.textContent = `Pass completion ${fraction(totals, "completed", "knownPasses")}\nGoals per shot ${fraction(totals, "goals", "shots")}\nShots on target ${fraction(totals, "onTarget", "knownTargetShots")}`;
-    row.append(title, document.createElement("br"), detail);
-    return row;
-  });
-  document.getElementById("cell-details").replaceChildren(...rows);
+    document.getElementById(`area-${side}`).title = name ?? "";
+    document.getElementById(`area-actions-${side}`).textContent = totals.n;
+    document.getElementById(`area-passes-${side}`).textContent =
+      `${totals.completed} / ${totals.knownPasses}`;
+    document.getElementById(`area-shots-${side}`).textContent =
+      `${totals.goals} / ${totals.shots}`;
+    document.getElementById(`area-target-${side}`).textContent =
+      `${totals.onTarget} / ${totals.knownTargetShots}`;
+  }
 }
 
 export function renderComparison(current, reference, selection, names = {}) {
@@ -75,20 +75,6 @@ export function renderComparison(current, reference, selection, names = {}) {
     reference.events.filter((event) => inside(event, selection)),
   );
   const whole = isWholeField(selection);
-  document.getElementById("area-comparison").hidden = whole;
-  if (!whole) {
-    for (const [side, totals, name] of [
-      ["a", selected, names.current],
-      ["b", previous, names.reference],
-    ]) {
-      document.getElementById(`area-${side}`).title = name ?? "";
-      document.getElementById(`area-actions-${side}`).textContent = totals.n;
-      document.getElementById(`area-passes-${side}`).textContent =
-        `${totals.completed} / ${totals.knownPasses}`;
-      document.getElementById(`area-shots-${side}`).textContent =
-        `${totals.goals} / ${totals.shots}`;
-    }
-  }
   document.getElementById("stats-scope").textContent = whole
     ? "Whole field"
     : "Selected area";

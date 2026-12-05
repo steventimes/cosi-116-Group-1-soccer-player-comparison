@@ -8,7 +8,7 @@ import {
 } from "./model.js";
 import { createPitchRenderer, paintLegend } from "./pitch.js";
 import { loadDataset } from "./data.js";
-import { renderComparison, renderLocalDetails } from "./comparison.js";
+import { renderComparison, renderDetailCard } from "./comparison.js";
 import { initializeActionTable, renderActionTable } from "./action-table.js";
 
 function createApplication(data) {
@@ -44,23 +44,67 @@ function createApplication(data) {
     for (const [side, profile] of Object.entries(sides))
       pitch.drawHeat(side, profile.playerId, profile.season);
   }
+  const heatColors = document.getElementById("heat-colors");
+  paintLegend(heatColors.value);
   rebuildPitch();
-  paintLegend();
+  heatColors.addEventListener("change", () => {
+    paintLegend(heatColors.value);
+    rebuildPitch();
+  });
   const paintOverlay = (region = state.selection) =>
     pitch.paintOverlay(region, state.hoverCell);
   const labels = () => ({
     current: `${data.players.find((p) => p.id === sides.current.playerId).name} · ${sides.current.season}`,
     reference: `${data.players.find((p) => p.id === sides.reference.playerId).name} · ${sides.reference.season}`,
   });
+  const card = document.getElementById("area-comparison");
   function updateCell() {
-    renderLocalDetails(
+    renderDetailCard(
       selectedProfile("current"),
       selectedProfile("reference"),
       state.selection,
       state.hoverCell,
       labels(),
     );
+    placeCard();
   }
+  // Put the card just above the selection box (or the hovered cell when nothing is
+  // selected); with no room above inside the field, put it below, even past the
+  // field's edge, so it never covers the area being inspected.
+  function placeCard() {
+    if (state.drag) card.hidden = true;
+    if (card.hidden || getComputedStyle(card).position !== "absolute") return;
+    const field = card.parentElement.querySelector(".field");
+    const box = isWholeField(state.selection)
+      ? state.hoverCell
+      : extent(state.selection);
+    const x = (value) => field.offsetLeft + (value / 100) * field.offsetWidth;
+    const y = (value) => field.offsetTop + (value / 100) * field.offsetHeight;
+    const gap = 6;
+    let top = y(box.y0) - card.offsetHeight - gap;
+    if (top < field.offsetTop) top = y(box.y1) + gap;
+    const centered = (x(box.x0) + x(box.x1) - card.offsetWidth) / 2;
+    const left = Math.max(
+      field.offsetLeft,
+      Math.min(centered, field.offsetLeft + field.offsetWidth - card.offsetWidth),
+    );
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+  const extent = (region) =>
+    region.points
+      ? {
+          x0: Math.min(...region.points.map(([x]) => x)),
+          x1: Math.max(...region.points.map(([x]) => x)),
+          y0: Math.min(...region.points.map(([, y]) => y)),
+          y1: Math.max(...region.points.map(([, y]) => y)),
+        }
+      : region;
+  const showCardOn = (field) => {
+    if (card.parentElement !== field.parentElement)
+      field.parentElement.append(card);
+  };
+  window.addEventListener("resize", placeCard);
 
   function render() {
     const names = labels();
@@ -175,6 +219,7 @@ function createApplication(data) {
       const y = Math.min(90, Math.floor(location.y / 10) * 10);
       if (state.hoverCell?.x0 === x && state.hoverCell.y0 === y) return;
       state.hoverCell = { x0: x, y0: y, x1: x + 10, y1: y + 10 };
+      showCardOn(field);
       paintOverlay();
       updateCell();
     });
@@ -193,10 +238,10 @@ function createApplication(data) {
       const hasArea = region.points
         ? hull && Math.abs(window.d3.polygonArea(hull)) > 1
         : region.x1 - region.x0 > 1 && region.y1 - region.y0 > 1;
+      showCardOn(field);
       if (hasArea) {
         state.selection = region;
         document.getElementById("region").value = "custom";
-        field.parentElement.append(document.getElementById("area-comparison"));
         state.hoverCell = null;
       } else if (
         Math.hypot(location.x - start.x, location.y - start.y) > 2 ||
@@ -206,6 +251,7 @@ function createApplication(data) {
           ))
       ) {
         paintOverlay();
+        updateCell();
         return;
       } else if (!inside(location, state.selection)) {
         clearArea();
@@ -226,6 +272,7 @@ function createApplication(data) {
         return;
       state.drag = null;
       paintOverlay();
+      updateCell();
     });
     field.addEventListener("pointerleave", (event) => {
       if (event.pointerType === "touch" || state.drag || !state.hoverCell)
@@ -250,6 +297,7 @@ function createApplication(data) {
       const x = Math.max(0, Math.min(90, cell.x0 + move[0]));
       const y = Math.max(0, Math.min(90, cell.y0 + move[1]));
       state.hoverCell = { x0: x, y0: y, x1: x + 10, y1: y + 10 };
+      showCardOn(field);
       paintOverlay();
       updateCell();
     });

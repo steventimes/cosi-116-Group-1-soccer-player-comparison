@@ -168,6 +168,9 @@ a {
   gap: 12px;
   margin-bottom: 16px;
 }
+.map-title h2 {
+  margin-right: auto;
+}
 .pitches {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -181,10 +184,9 @@ a {
 }
 .area-comparison {
   position: absolute;
-  right: 6px;
-  bottom: 1.7rem;
+  z-index: 1;
   max-width: calc(100% - 12px);
-  padding: 8px 10px;
+  padding: 6px 8px;
   background: white;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -200,14 +202,14 @@ a {
 }
 .area-comparison button {
   pointer-events: auto;
-  padding: 3px 6px;
+  padding: 2px 6px;
 }
 .area-comparison table {
   width: auto;
   min-width: 0;
 }
 .area-comparison th, .area-comparison td {
-  padding: 2px 5px;
+  padding: 1px 5px;
   text-align: right;
 }
 .area-comparison th[scope="row"] {
@@ -467,40 +469,6 @@ aside {
   color: var(--muted);
   margin-top: 12px;
 }
-.cell-panel {
-  border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 16px;
-}
-.cell-title {
-  font-size: 15px;
-}
-.cell-place {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 5px;
-}
-.cell-panel .small {
-  font-size: 12px;
-}
-.cell-rows {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  font-size: 13px;
-}
-.cell-row strong {
-  font-weight: 500;
-  color: var(--current);
-}
-.cell-row:nth-child(2) strong {
-  color: var(--reference);
-}
-.cell-row span {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: pre-line;
-}
 .overview-panel {
   margin-top: 24px;
   padding: 16px 0;
@@ -669,15 +637,6 @@ thead th {
     margin-top: 24px;
     padding-top: 20px;
     border-top: 1px solid var(--line);
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-  }
-  .cell-panel {
-    border-top: 0;
-    border-left: 1px solid var(--line);
-    padding: 0 0 0 20px;
-    margin: 0;
   }
 }
 @media (max-width: 600px) {
@@ -710,17 +669,12 @@ thead th {
   .map-title {
     display: block;
   }
+  .map-title label {
+    display: block;
+    margin-top: 6px;
+  }
   .map-title .small {
     margin-top: 4px;
-  }
-  aside {
-    display: block;
-  }
-  .cell-panel {
-    border: 0;
-    border-top: 1px solid var(--line);
-    margin-top: 20px;
-    padding: 16px 0 0;
   }
   .scale {
     grid-template-columns: auto minmax(0, 1fr);

@@ -10,8 +10,17 @@ const palette = [
   "#d52137",
   "#920e38",
 ];
+// The color-blind ramps run light (few actions) to dark (many) and their lightness never
+// turns back, so the order of densities survives that color-vision deficiency (checked with
+// the Machado et al. 2009 simulation). Standard's dark green and dark red ends merge for
+// red–green color blindness.
+const ramps = {
+  standard: window.d3.piecewise(window.d3.interpolateRgb, palette),
+  "red-green": (t) => window.d3.interpolateCividis(1 - t),
+  "blue-yellow": (t) => window.d3.interpolateMagma(1 - t),
+};
 const colorScale = window.d3
-  .scaleSequentialSqrt(window.d3.piecewise(window.d3.interpolateRgb, palette))
+  .scaleSequentialSqrt(ramps.standard)
   .domain([0, DENSITY_MAX])
   .clamp(true);
 const color = (value) => {
@@ -19,9 +28,11 @@ const color = (value) => {
   return [rgb.r, rgb.g, rgb.b];
 };
 
-export function paintLegend() {
+export function paintLegend(mode = "standard") {
+  colorScale.interpolator(ramps[mode]);
+  // 13 stops include all of Standard's 7 color stops (every 1/6).
   document.getElementById("heat-gradient").style.background =
-    `linear-gradient(90deg in srgb, ${palette.join(", ")})`;
+    `linear-gradient(90deg in srgb, ${window.d3.quantize(ramps[mode], 13).join(", ")})`;
   document.getElementById("heat-scale-mid").textContent = `${DENSITY_MAX / 4}%`;
   document.getElementById("heat-scale-max").textContent = `≥ ${DENSITY_MAX}%`;
 }
