@@ -23,11 +23,14 @@ const colorScale = window.d3
   .scaleSequentialSqrt(ramps.standard)
   .domain([0, DENSITY_MAX])
   .clamp(true);
+// Maps a density value to an [r, g, b] color on the current scale.
 const color = (value) => {
   const rgb = window.d3.color(colorScale(value));
   return [rgb.r, rgb.g, rgb.b];
 };
 
+// Switches the heat colors to the chosen palette (standard, red-green or blue-yellow)
+// and redraws the legend gradient.
 export function paintLegend(mode = "standard") {
   colorScale.interpolator(ramps[mode]);
   // 13 stops include all of Standard's 7 color stops (every 1/6).
@@ -37,7 +40,10 @@ export function paintLegend(mode = "standard") {
   document.getElementById("heat-scale-max").textContent = `≥ ${DENSITY_MAX}%`;
 }
 
+// Returns the drawing functions for the two pitches, using the precomputed density grids.
 export function createPitchRenderer(grids) {
+  // Paints one profile's density grid onto a pitch canvas ("current" = A,
+  // "reference" = B), scaled up with smoothing.
   function drawHeat(kind, player, season) {
     const canvas = document.getElementById(`heat-${kind}`);
     const context = canvas.getContext("2d");
@@ -56,6 +62,8 @@ export function createPitchRenderer(grids) {
     context.drawImage(gridCanvas, 0, 0, canvas.width, canvas.height);
   }
 
+  // Draws the pitch markings (SVG) and adds empty layers for the dimmed outside area,
+  // the selection outline and the hover cell.
   function initializePitch(kind) {
     const pitch = document.getElementById(`pitch-${kind}`);
     pitch.innerHTML =
@@ -70,6 +78,8 @@ export function createPitchRenderer(grids) {
     }
   }
 
+  // Updates both pitches: dims everything outside the selected region, outlines it,
+  // and shows the hover cell if there is one.
   function paintOverlay(region, hoverCell) {
     const whole = isWholeField(region);
     const outline = region.points

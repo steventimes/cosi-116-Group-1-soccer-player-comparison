@@ -11,6 +11,8 @@ import { loadDataset } from "./data.js";
 import { renderComparison, renderDetailCard } from "./comparison.js";
 import { initializeActionTable, renderActionTable } from "./action-table.js";
 
+// Builds the app once the dataset is loaded: keeps which profile each side shows and
+// the current selection, and wires every control to re-render the linked views.
 function createApplication(data) {
   const sides = {
     current: {
@@ -29,6 +31,7 @@ function createApplication(data) {
     hoverCell: null,
     drag: null,
   };
+  // The profile currently shown on a side ("current" = A, "reference" = B).
   function selectedProfile(side) {
     const selection = sides[side];
     const player = data.players.find(
@@ -39,6 +42,7 @@ function createApplication(data) {
     );
   }
   let pitch;
+  // Recomputes the density grids and redraws both heatmaps, after a profile or palette change.
   function rebuildPitch() {
     pitch = createPitchRenderer(densityIndex(data).grids);
     for (const [side, profile] of Object.entries(sides))
@@ -51,13 +55,17 @@ function createApplication(data) {
     paintLegend(heatColors.value);
     rebuildPitch();
   });
+  // Redraws the selection and the hover cell on both pitches.
   const paintOverlay = (region = state.selection) =>
     pitch.paintOverlay(region, state.hoverCell);
+  // "Player · season" names for A and B.
   const labels = () => ({
     current: `${data.players.find((p) => p.id === sides.current.playerId).name} · ${sides.current.season}`,
     reference: `${data.players.find((p) => p.id === sides.reference.playerId).name} · ${sides.reference.season}`,
   });
   const card = document.getElementById("area-comparison");
+  // Refreshes the floating detail card for the current selection or hover cell, then
+  // repositions it.
   function updateCell() {
     renderDetailCard(
       selectedProfile("current"),
@@ -91,6 +99,7 @@ function createApplication(data) {
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
   }
+  // Bounding box of a region; for a freehand area, the box around its points.
   const extent = (region) =>
     region.points
       ? {
@@ -100,12 +109,15 @@ function createApplication(data) {
           y1: Math.max(...region.points.map(([, y]) => y)),
         }
       : region;
+  // Moves the detail card onto the pitch the pointer is on.
   const showCardOn = (field) => {
     if (card.parentElement !== field.parentElement)
       field.parentElement.append(card);
   };
   window.addEventListener("resize", placeCard);
 
+  // Re-renders every linked view: labels, overlay, bar charts, action table, detail
+  // card and coverage boxes.
   function render() {
     const names = labels();
     document.getElementById("current-label").textContent = names.current;
@@ -139,6 +151,7 @@ function createApplication(data) {
     );
   }
 
+  // Resets the selection to the whole field and clears the hover cell.
   function clearArea() {
     const popup = document.getElementById("area-comparison");
     if (popup.contains(document.activeElement)) {
@@ -153,6 +166,7 @@ function createApplication(data) {
     render();
   }
 
+  // Pointer position as field percentages (0–100), clamped to the field.
   function point(event, field) {
     const bounds = field.getBoundingClientRect();
     return {
@@ -167,6 +181,8 @@ function createApplication(data) {
     };
   }
 
+  // The area being dragged: a rectangle from the start point, or the path so far for
+  // the freehand tool.
   function draggedArea(drag, location) {
     if (drag.points) {
       const last = drag.points.at(-1);
@@ -182,6 +198,8 @@ function createApplication(data) {
     };
   }
 
+  // Pointer and keyboard handling on both pitches: drag to select an area, hover or
+  // use the arrow keys to inspect a cell, click outside the selection to clear it.
   for (const kind of ["current", "reference"]) {
     pitch.initializePitch(kind);
     const field = document.getElementById(`field-${kind}`);
@@ -310,6 +328,7 @@ function createApplication(data) {
   }
   initializeActionTable();
 
+  // Fills the player and competition menus for one side, or both.
   function renderSelectors(onlySide) {
     for (const side of ["current", "reference"]) {
       if (onlySide && side !== onlySide) continue;
@@ -327,6 +346,8 @@ function createApplication(data) {
       seasonSelect.value = sides[side].season;
     }
   }
+  // Switches a side to another player or season, loading its events if needed. A newer
+  // request cancels an older one; on failure the previous comparison stays, with Retry.
   async function selectProfile(side, playerId, season, retry = false) {
     sides[side].request?.abort();
     const controller = new AbortController();
@@ -403,6 +424,8 @@ function createApplication(data) {
     .scaleLinear()
     .domain([0, overviewMaximum])
     .range([0, 100]);
+  // Draws the profile browser table, filtered by the search box, with A and B buttons
+  // for each profile.
   function renderOverview() {
     const query = document
       .getElementById("player-search")
@@ -485,6 +508,8 @@ function createApplication(data) {
   render();
 }
 
+// Loads the default profiles and starts the app; on failure shows the error and a
+// Retry button.
 async function start(retry = false) {
   const controls = document.querySelectorAll("button, select");
   controls.forEach((control) => {

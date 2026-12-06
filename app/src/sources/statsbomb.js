@@ -19,14 +19,20 @@ const KNOWN_INCOMPLETE_PASSES = new Set([
   "Miscommunication",
 ]);
 
+// Rounds to one decimal place.
 function roundTenth(value) {
   return Math.floor(value * 10 + 0.5) / 10;
 }
 
+// The outcome's name, or null when StatsBomb gives none.
 function outcomeName(value) {
   return value && typeof value.name === "string" ? value.name : null;
 }
 
+// Converts one StatsBomb event to the app's format. Returns null, and counts the
+// reason in stats, when the event has no ID, is a duplicate, has no valid location,
+// or is a shot with an unknown outcome. Locations go from the 120 × 80 pitch to
+// percentages of the field.
 export function convertStatsBombEvent(event, match, stats, seen) {
   stats.sourcePlayerEvents += 1;
 

@@ -11,6 +11,8 @@ const LABELS = {
   shootoutExcluded: "shootout records excluded",
 };
 
+// "available" when every expected appearance is included, "partial" when some are
+// missing, "missing-location" when there are no located actions.
 export function coverageStatus(profile) {
   const count = profile.events?.length ?? profile.summary?.retainedEvents ?? 0;
   if (!count) return "missing-location";
@@ -22,6 +24,7 @@ export function coverageStatus(profile) {
   return includesExpectedAppearances ? "available" : "partial";
 }
 
+// The short coverage label shown for a profile, e.g. "Partial sample · 7 matches".
 export function coverageText(profile, compact = false) {
   const status = coverageStatus(profile);
   if (status === "missing-location") return "No location events";
@@ -36,6 +39,8 @@ export function coverageText(profile, compact = false) {
   return `${label} · ${matches} matches`;
 }
 
+// Fills a profile's coverage box: the status line and the "Source and coverage"
+// details (source, match IDs, loading check, data notes). Stays open if it was open.
 export function renderCoverage(element, profile) {
   const expanded = element.querySelector("details")?.open ?? false;
   element.replaceChildren();

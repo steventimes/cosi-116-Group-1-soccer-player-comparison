@@ -1,15 +1,20 @@
 import { summarize } from "./model.js";
 import { loadSourceDataset } from "./sources/load-dataset.js";
 
+// Throws with the given message when a check fails.
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// A season label must be a non-empty string with at least one letter or digit.
 const validSeason = (season) =>
   typeof season === "string" &&
   season.trim().length > 0 &&
   /[\p{L}\p{N}]/u.test(season);
 
+// Checks the dataset before the app uses it: seasons, players, profiles, each event's
+// fields, that the indexed counts match the loaded events, and the source metadata.
+// Throws a readable error on the first problem.
 export function validateDataset(data) {
   requireValue(
     data && typeof data === "object" && !Array.isArray(data),
@@ -259,6 +264,7 @@ export function validateDataset(data) {
   return data;
 }
 
+// Loads the requested profiles from the data sources, then validates them.
 export async function loadDataset(options) {
   const dataset = await loadSourceDataset(options);
   return validateDataset(dataset);

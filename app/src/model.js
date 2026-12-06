@@ -10,12 +10,15 @@ export const AREAS = {
   lower: { x0: 0, y0: 80, x1: 100, y1: 100 },
 };
 
+// True when the region covers the whole pitch, i.e. nothing is selected.
 export function isWholeField(region) {
   return (
     region.x0 === 0 && region.y0 === 0 && region.x1 === 100 && region.y1 === 100
   );
 }
 
+// Whether an event lies in a region: a rectangle (x0–x1, y0–y1) or a freehand
+// polygon (points). Points on the polygon's edge count as inside.
 export function inside(event, region) {
   if (region.points) {
     const { x, y } = event;
@@ -47,6 +50,8 @@ export function inside(event, region) {
     event.y <= region.y1
   );
 }
+// Whether an event lies in one 10% × 10% hover cell. The far edges are exclusive,
+// except at the edge of the field (100%).
 export function insideCell(event, cell) {
   return (
     event.x >= cell.x0 &&
@@ -56,6 +61,8 @@ export function insideCell(event, cell) {
   );
 }
 
+// Counts passes, shots and their outcomes for a list of events. Unknown outcomes are
+// counted separately so the rates can leave them out.
 export function summarize(events) {
   const totals = {
     n: events.length,
@@ -90,6 +97,8 @@ export function summarize(events) {
   return totals;
 }
 
+// Heatmap grid for one profile: bins events into the 40 × 26 grid, smooths each bin
+// with a Gaussian kernel, and scales the grid so all cells add up to 100%.
 export function density(events) {
   const bins = Array(GRID_WIDTH * GRID_HEIGHT).fill(0);
   const grid = Array(GRID_WIDTH * GRID_HEIGHT).fill(0);
@@ -126,6 +135,8 @@ export function density(events) {
 
 const densityCache = new WeakMap();
 
+// Density grids for every loaded profile, keyed "playerId_season". Each grid is
+// cached per events array, so it is computed only once.
 export function densityIndex(data) {
   const grids = new Map();
   for (const player of data.players) {

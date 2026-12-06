@@ -2,6 +2,7 @@ import sourceIndex from "../../data/source-index.json" with { type: "json" };
 import { convertStatsBombEvent } from "./statsbomb.js";
 import { convertHuffPostEvent } from "./huffpost.js";
 
+// playerId → season → the set of match IDs in that player's profile.
 const PROFILE_MATCH_IDS = new Map(
   sourceIndex.players.map((player) => [
     player.id,
@@ -13,6 +14,7 @@ const PROFILE_MATCH_IDS = new Map(
     ),
   ]),
 );
+// season → HuffPost player ID → our player ID, used to match HuffPost events to players.
 const HUFFPOST_PLAYER_IDS = new Map(
   sourceIndex.seasons.map((season) => [
     season,
@@ -30,6 +32,7 @@ const HUFFPOST_PLAYER_IDS = new Map(
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_CONCURRENCY = 2;
 
+// SHA-256 of a downloaded file, as a hex string.
 function sha256Hex(bytes) {
   return crypto.subtle
     .digest("SHA-256", bytes)
@@ -40,6 +43,8 @@ function sha256Hex(bytes) {
     );
 }
 
+// Abort signal for one request: aborts after REQUEST_TIMEOUT_MS or when the caller
+// cancels. Call dispose() when the request is done.
 function requestSignal(parentSignal) {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -67,6 +72,7 @@ function requestSignal(parentSignal) {
   };
 }
 
+// Zeroed counters for the loading check: records kept, and why others were dropped.
 export function emptyStats() {
   return {
     sourcePlayerEvents: 0,
@@ -84,10 +90,13 @@ export function emptyStats() {
   };
 }
 
+// An empty profile map for every player in the index.
 function emptyProfiles() {
   return new Map(sourceIndex.players.map((player) => [player.id, new Map()]));
 }
 
+// Converts one match's events and adds them to the requested players' profiles,
+// recording which matches each profile includes.
 export function addToProfiles(profiles, match, events, seen, playerIds) {
   const isHuffPost = match.sourceId === "huffpost-opta";
   const convertEvent = isHuffPost
@@ -146,6 +155,8 @@ export function addToProfiles(profiles, match, events, seen, playerIds) {
   }
 }
 
+// Downloads one match file, checks its SHA-256 against the index, and returns its
+// event array. Error messages name the provider and the match.
 async function fetchVerifiedMatch(
   match,
   fetchImpl,
@@ -215,6 +226,8 @@ async function fetchVerifiedMatch(
   }
 }
 const matchRequests = new WeakMap();
+// Shares one download among callers that need the same match. The download is
+// cancelled only when every caller has cancelled.
 function sharedMatch(match, fetchImpl, signal, reload) {
   let matchCache = matchRequests.get(fetchImpl);
   if (!matchCache) {
@@ -272,6 +285,9 @@ function sharedMatch(match, fetchImpl, signal, reload) {
 
 const datasetCaches = new WeakMap();
 
+// Loads one season for the given players: fetches their matches (at most
+// MAX_CONCURRENCY at a time), builds their profiles, and returns the dataset with only
+// those profiles' events filled in. Results are cached; retry reloads them.
 export async function loadSourceDataset({
   season = sourceIndex.defaultSeason,
   playerIds = sourceIndex.featuredPlayerIds,
@@ -319,6 +335,7 @@ export async function loadSourceDataset({
     ? AbortSignal.any([signal, operation.signal])
     : operation.signal;
 
+  // One download worker: takes the next match from the list until none are left.
   async function loadMatches() {
     while (true) {
       operationSignal.throwIfAborted();

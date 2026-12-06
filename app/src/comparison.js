@@ -1,10 +1,13 @@
 import { inside, insideCell, isWholeField, summarize } from "./model.js";
 
+// Formats a number with a fixed number of decimals (one by default).
 const format = (number, digits = 1) =>
   number.toLocaleString("en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+// The text under a bar, e.g. "18 / 32", noting any attempts left out because their
+// outcome is unknown in the source.
 function fraction(totals, key, denominator) {
   const attempts = denominator === "knownPasses" ? totals.passes : totals.shots;
   const classifiedAttempts = totals[denominator];
@@ -20,7 +23,10 @@ function fraction(totals, key, denominator) {
   return `${totals[key]} / ${classifiedAttempts}${note}`;
 }
 
+// HTML for one metric: its label, formula, and one bar each for A and B.
 function metric(label, formula, key, denominator, selected, reference) {
+  // One bar row: the bar, its fraction, and the percentage ("—" when there is
+  // nothing to divide by).
   function row(totals, comparison) {
     const numerator = totals[key];
     const count = totals[denominator];
@@ -67,6 +73,8 @@ export function renderDetailCard(current, reference, selection, cell, names = {}
   }
 }
 
+// Renders the "Passing and shooting" panel for the selected area, plus the summary
+// line describing the selection.
 export function renderComparison(current, reference, selection, names = {}) {
   const selected = summarize(
     current.events.filter((event) => inside(event, selection)),

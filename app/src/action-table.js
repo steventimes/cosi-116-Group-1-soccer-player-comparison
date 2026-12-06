@@ -10,6 +10,8 @@ const view = { side: "current", filter: "all", rows: [], profileName: "" };
 let latest = null;
 
 const TYPE_NAMES = { pass: "Pass", shot: "Shot", other: "Other" };
+// Readable outcome for the table and the CSV, e.g. "Completed", "On target" or
+// "Target unknown".
 export function outcomeLabel(event) {
   if (event.type === "pass") {
     if (event.complete === null) return "Outcome unknown";
@@ -23,24 +25,30 @@ export function outcomeLabel(event) {
   return "Not classified";
 }
 
+// Actions whose outcome is unknown; their rows are shown in italics.
 const isUnusual = (event) =>
   (event.type === "pass" && event.complete === null) ||
   (event.type === "shot" && event.onTarget === null);
 
+// Match time as "minute:second".
 const clock = (event) =>
   `${event.minute ?? "?"}:${String(event.second ?? "??").padStart(2, "0")}`;
 
 const percent = (value) => `${value.toFixed(1)}%`;
+// Events that start inside the selection and match the type filter
+// (all, pass, shot or other).
 export function actionsInArea(events, selection, filter = "all") {
   return (events ?? []).filter(
     (event) => inside(event, selection) && FILTERS[filter].test(event),
   );
 }
 
+// Quotes a CSV value when it contains a comma, a quote or a line break.
 function csvCell(value) {
   const text = String(value ?? "");
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
+// Downloads the rows currently shown (this profile, area and filter) as a CSV file.
 function downloadCsv() {
   const header = [
     "profile",
@@ -76,6 +84,8 @@ function downloadCsv() {
   URL.revokeObjectURL(link.href);
 }
 
+// Redraws the table from the latest render: A/B and filter buttons, the count line,
+// the rows, and the empty-state message.
 function draw() {
   if (!latest) return;
   const { profiles, names, selection, scope } = latest;
@@ -140,6 +150,7 @@ function draw() {
   document.getElementById("actions-scroll").hidden = empty;
   document.getElementById("actions-csv").disabled = empty;
 }
+// Called by app.js on every render with both profiles and the current selection.
 export function renderActionTable(current, reference, names, selection, scope) {
   latest = {
     profiles: { current, reference },
@@ -149,6 +160,7 @@ export function renderActionTable(current, reference, names, selection, scope) {
   };
   draw();
 }
+// Hooks up the A/B, filter and CSV buttons once at startup.
 export function initializeActionTable() {
   document.querySelectorAll("[data-action-side]").forEach((button) => {
     button.addEventListener("click", () => {

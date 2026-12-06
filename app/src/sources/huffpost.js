@@ -30,8 +30,12 @@ const SPATIAL_TYPES = new Set([
   "74",
 ]);
 const SHOT_TYPES = new Set(["13", "14", "15", "16"]);
+// Rounds to one decimal place.
 const roundTenth = (value) => Math.floor(value * 10 + 0.5) / 10;
 
+// Converts one HuffPost / Opta event to the app's format. Returns null, and counts
+// the reason in stats, for shootouts, missing IDs, duplicates, non-spatial types,
+// invalid locations and own goals. Width is flipped (100 − y) to match StatsBomb.
 export function convertHuffPostEvent(event, match, stats, seen) {
   stats.sourcePlayerEvents += 1;
   if (!["1", "2", "3", "4"].includes(event.period)) {
